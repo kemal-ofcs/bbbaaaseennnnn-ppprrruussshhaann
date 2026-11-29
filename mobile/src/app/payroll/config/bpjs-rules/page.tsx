@@ -281,6 +281,17 @@ export default function MobileBpjsRulesPage() {
         />
 
         <CatatanBatasJp />
+        <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-3.5 text-[11px] leading-relaxed text-slate-300">
+          <span className="font-bold text-sky-300">
+            Mengapa tarif BPJS memakai persentase?
+          </span>{" "}
+          Sesuai regulasi BPJS (PPU), iuran dihitung sebagai persentase gaji
+          pokok + tunjangan tetap hingga batas plafon upah maksimal (Wage Cap)
+          dan dipakai untuk premi PPh 21. Untuk subsidi/potongan BPJS Mandiri
+          bernominal tetap (Rp), tambahkan lewat{" "}
+          <strong>Komponen Tunjangan &amp; Potongan</strong> (tipe Nominal
+          Tetap).
+        </div>
 
         {feedback ? (
           <FeedbackBanner

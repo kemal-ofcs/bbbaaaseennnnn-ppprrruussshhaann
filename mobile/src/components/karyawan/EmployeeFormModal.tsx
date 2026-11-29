@@ -454,17 +454,29 @@ export function EmployeeFormModal({
             id="employee-join-date"
             type="date"
             value={formData.tanggal_daftar || ""}
-            onChange={(e) =>
+            onChange={(e) => {
               setFormData((prev) => ({
                 ...prev,
                 tanggal_daftar: e.target.value,
-              }))
-            }
-            className={inputClass()}
+              }));
+              setFormErrors((prev) => {
+                const next = { ...prev };
+                delete next.tanggal_daftar;
+                delete next.tanggal_mulai_aktif;
+                return next;
+              });
+            }}
+            className={inputClass(Boolean(formErrors.tanggal_daftar))}
           />
-          <p className="mt-1 text-[11px] text-slate-500">
-            Tanggal karyawan mulai bekerja. Default hari ini.
-          </p>
+          {formErrors.tanggal_daftar ? (
+            <p className="mt-1 text-[11px] text-rose-400">
+              {formErrors.tanggal_daftar}
+            </p>
+          ) : (
+            <p className="mt-1 text-[11px] text-slate-500">
+              Tanggal karyawan mulai bekerja. Default hari ini.
+            </p>
+          )}
         </div>
 
         {/* 12 & 13. Tanggal Mulai & Selesai Aktif */}
@@ -479,15 +491,27 @@ export function EmployeeFormModal({
             <input
               id="employee-start-date"
               type="date"
+              min={formData.tanggal_daftar || undefined}
               value={formData.tanggal_mulai_aktif || ""}
-              onChange={(e) =>
+              onChange={(e) => {
                 setFormData((prev) => ({
                   ...prev,
                   tanggal_mulai_aktif: e.target.value,
-                }))
-              }
-              className={inputClass()}
+                }));
+                setFormErrors((prev) => {
+                  const next = { ...prev };
+                  delete next.tanggal_mulai_aktif;
+                  delete next.tanggal_selesai_aktif;
+                  return next;
+                });
+              }}
+              className={inputClass(Boolean(formErrors.tanggal_mulai_aktif))}
             />
+            {formErrors.tanggal_mulai_aktif ? (
+              <p className="mt-1 text-[11px] text-rose-400">
+                {formErrors.tanggal_mulai_aktif}
+              </p>
+            ) : null}
           </div>
           <div>
             <label
@@ -499,15 +523,30 @@ export function EmployeeFormModal({
             <input
               id="employee-end-date"
               type="date"
+              min={
+                formData.tanggal_mulai_aktif ||
+                formData.tanggal_daftar ||
+                undefined
+              }
               value={formData.tanggal_selesai_aktif || ""}
-              onChange={(e) =>
+              onChange={(e) => {
                 setFormData((prev) => ({
                   ...prev,
                   tanggal_selesai_aktif: e.target.value,
-                }))
-              }
-              className={inputClass()}
+                }));
+                setFormErrors((prev) => {
+                  const next = { ...prev };
+                  delete next.tanggal_selesai_aktif;
+                  return next;
+                });
+              }}
+              className={inputClass(Boolean(formErrors.tanggal_selesai_aktif))}
             />
+            {formErrors.tanggal_selesai_aktif ? (
+              <p className="mt-1 text-[11px] text-rose-400">
+                {formErrors.tanggal_selesai_aktif}
+              </p>
+            ) : null}
           </div>
         </div>
 

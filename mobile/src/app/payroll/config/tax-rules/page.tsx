@@ -23,6 +23,7 @@ import { Icon } from "@/components/ui/Icon";
 import { konfirmasiData } from "@/components/ui/KonfirmasiData";
 import { hasPermission } from "@/lib/auth/access";
 import { triggerHaptic } from "@/lib/client/haptics";
+import { labelTaxCategory } from "@/lib/constants/payroll";
 import { useAuth } from "@/lib/context/AuthContext";
 import {
   deleteTaxRule,
@@ -218,7 +219,7 @@ export default function MobileTaxRulesPage() {
     }
 
     const lanjut = await konfirmasiData([
-      { label: "Kategori", nilai: String(draft.category) },
+      { label: "Kategori", nilai: labelTaxCategory(String(draft.category)) },
       { label: "Batas bawah", nilai: String(bracketMin) },
       {
         label: "Batas atas",
@@ -408,12 +409,12 @@ export default function MobileTaxRulesPage() {
                     </p>
                   </div>
                   <ConfigRowActions
-                    deleteLabel={`Hapus lapisan ${index + 1} ${rule.category}`}
+                    deleteLabel={`Hapus lapisan ${index + 1} ${labelTaxCategory(rule.category)}`}
                     onEdit={() => openEdit(rule)}
                     onDelete={() =>
                       setDeleteTarget({
                         id: rule.id,
-                        label: `${rule.category} lapis ${index + 1} (${rule.rate_percentage}%)`,
+                        label: `${labelTaxCategory(rule.category)} lapis ${index + 1} (${rule.rate_percentage}%)`,
                       })
                     }
                   />

@@ -21,6 +21,7 @@ import {
   ringkasCatatanUnduhan,
 } from "@/lib/client/berkas-transfer";
 import { triggerHaptic } from "@/lib/client/haptics";
+import { canApprovePayrollRun } from "@/lib/constants/payroll";
 import { useAuth } from "@/lib/context/AuthContext";
 import {
   getPayrollRunDetail,
@@ -160,7 +161,11 @@ export default function RunDetailClient() {
       className: "bg-indigo-500 text-on-accent",
     });
   }
-  if (hasPermission(user, "payroll.run.approve") && status === "REVIEWED") {
+  const hasApprovePermission =
+    hasPermission(user, "payroll.run.approve") && status === "REVIEWED";
+  const fourEyesAllowed = canApprovePayrollRun(run?.created_by, user?.username);
+  const blockedByFourEyes = hasApprovePermission && !fourEyesAllowed;
+  if (hasApprovePermission && fourEyesAllowed) {
     transitions.push({
       target: "APPROVED",
       label: "Setujui (Approve)",
@@ -197,10 +202,22 @@ export default function RunDetailClient() {
 
   const executeTransition = async () => {
     if (!transition || isSubmittingRef.current) return;
+    if (transition.target === "REJECTED" && notes.trim() === "") {
+      triggerHaptic("error");
+      setFeedback({
+        type: "error",
+        message: "Alasan penolakan wajib diisi saat menolak batch payroll.",
+      });
+      return;
+    }
     const lanjut = await konfirmasiData([
       { label: "Batch", nilai: runId },
       { label: "Status baru", nilai: transition.target },
-      { label: "Catatan", nilai: notes },
+      {
+        label:
+          transition.target === "REJECTED" ? "Alasan penolakan" : "Catatan",
+        nilai: notes.trim(),
+      },
     ]);
     if (!lanjut) return;
     isSubmittingRef.current = true;
@@ -210,7 +227,7 @@ export default function RunDetailClient() {
       await transitionPayrollStatus(
         runId,
         transition.target,
-        notes || undefined,
+        notes.trim() || undefined,
         akunBayar,
       );
       triggerHaptic("success");
@@ -299,6 +316,16 @@ export default function RunDetailClient() {
               Dibuat {run.created_by} ·{" "}
               {new Date(run.created_at).toLocaleString("id-ID")}
             </p>
+          </div>
+        ) : null}
+
+        {blockedByFourEyes && run ? (
+          <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
+            <strong>Kontrol empat mata aktif:</strong> Anda adalah pembuat batch
+            ini (<code>{run.created_by}</code>), sehingga tombol{" "}
+            <strong>Setujui (Approve)</strong> disembunyikan. Minta operator
+            lain yang memiliki izin persetujuan payroll untuk menyetujui batch
+            ini.
           </div>
         ) : null}
 
@@ -546,14 +573,21 @@ export default function RunDetailClient() {
                 htmlFor="payroll-transition-notes"
                 className="mb-1 block text-[11px] font-semibold text-slate-400"
               >
-                Catatan / justifikasi (opsional)
+                {transition.target === "REJECTED"
+                  ? "Alasan penolakan (wajib)"
+                  : "Catatan / justifikasi (opsional)"}
               </label>
               <textarea
                 id="payroll-transition-notes"
                 rows={3}
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
-                placeholder="Catatan persetujuan atau alasan penolakan..."
+                required={transition.target === "REJECTED"}
+                placeholder={
+                  transition.target === "REJECTED"
+                    ? "Wajib tuliskan alasan penolakan (dikirim ke Telegram)..."
+                    : "Catatan persetujuan atau keterangan tambahan..."
+                }
                 className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-sky-400"
               />
             </div>
@@ -569,7 +603,10 @@ export default function RunDetailClient() {
               <button
                 type="button"
                 onClick={() => void executeTransition()}
-                disabled={saving}
+                disabled={
+                  saving ||
+                  (transition.target === "REJECTED" && notes.trim() === "")
+                }
                 className={`min-h-11 flex-1 rounded-xl font-black shadow-lg transition active:scale-95 disabled:opacity-50 ${transition.className}`}
               >
                 {saving ? "Menyimpan..." : "Konfirmasi"}

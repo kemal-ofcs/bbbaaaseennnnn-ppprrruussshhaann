@@ -90,6 +90,13 @@ export default function KaryawanPage() {
   const debouncedSearch = useDebounce(search, 200);
   const [filterStatus, setFilterStatus] = useState<FilterStatus>("");
   const [filterBackup, setFilterBackup] = useState<FilterBackup>("");
+  const [filterDivisi, setFilterDivisi] = useState("");
+  const [filterCabang, setFilterCabang] = useState("");
+  const [filterJenis, setFilterJenis] = useState("");
+  const [filterShift, setFilterShift] = useState("");
+  const [sortBy, setSortBy] = useState<
+    "terbaru" | "nama_asc" | "nama_desc" | "masuk_terbaru"
+  >("terbaru");
 
   // ─── Modal State ────────────────────────────────────────────────────────────
   const [detailEmployee, setDetailEmployee] = useState<Record<
@@ -167,15 +174,91 @@ export default function KaryawanPage() {
       window.removeEventListener("sppg:sync-completed", onSyncCompleted);
   }, [loadData]);
 
-  // ─── Filter Client-Side (status_backup) ─────────────────────────────────────
-  // Filter status_backup dilakukan di sisi klien karena tidak tersedia
-  // sebagai parameter di gateway backend — aman untuk < 1000 baris.
+  const divisionOptions = useMemo(
+    () =>
+      [
+        ...new Set(
+          employees
+            .map((emp) => String(emp.divisi ?? "").trim())
+            .filter(Boolean),
+        ),
+      ].sort(),
+    [employees],
+  );
+  const jenisOptions = useMemo(
+    () =>
+      [
+        ...new Set(
+          employees
+            .map((emp) => String(emp.jenis_personil ?? "").trim())
+            .filter(Boolean),
+        ),
+      ].sort(),
+    [employees],
+  );
+  const hasActiveFilters = Boolean(
+    search ||
+      filterStatus ||
+      filterBackup ||
+      filterDivisi ||
+      filterCabang ||
+      filterJenis ||
+      filterShift ||
+      sortBy !== "terbaru",
+  );
+
   const filteredEmployees = useMemo(() => {
-    if (!filterBackup) return employees;
-    return employees.filter(
-      (emp) => String(emp.status_backup ?? "NORMAL") === filterBackup,
-    );
-  }, [employees, filterBackup]);
+    const filtered = employees.filter((emp) => {
+      if (
+        filterBackup &&
+        String(emp.status_backup ?? "NORMAL") !== filterBackup
+      )
+        return false;
+      if (filterDivisi && String(emp.divisi ?? "").trim() !== filterDivisi)
+        return false;
+      if (filterCabang && String(emp.id_cabang ?? "") !== filterCabang)
+        return false;
+      if (
+        filterJenis &&
+        String(emp.jenis_personil ?? "")
+          .trim()
+          .toLowerCase() !== filterJenis.toLowerCase()
+      ) {
+        return false;
+      }
+      if (filterShift && String(emp.id_shift ?? "") !== filterShift)
+        return false;
+      return true;
+    });
+    if (sortBy === "terbaru") return filtered;
+    const sorted = [...filtered];
+    if (sortBy === "nama_asc") {
+      sorted.sort((a, b) =>
+        String(a.nama ?? "").localeCompare(String(b.nama ?? ""), "id"),
+      );
+    } else if (sortBy === "nama_desc") {
+      sorted.sort((a, b) =>
+        String(b.nama ?? "").localeCompare(String(a.nama ?? ""), "id"),
+      );
+    } else if (sortBy === "masuk_terbaru") {
+      sorted.sort((a, b) => {
+        const cmp = String(b.tanggal_daftar ?? "").localeCompare(
+          String(a.tanggal_daftar ?? ""),
+        );
+        if (cmp !== 0) return cmp;
+        return String(a.nama ?? "").localeCompare(String(b.nama ?? ""), "id");
+      });
+    }
+    return sorted;
+  }, [
+    employees,
+    filterBackup,
+    filterDivisi,
+    filterCabang,
+    filterJenis,
+    filterShift,
+    sortBy,
+  ]);
 
   const idKaryawanTampil = useMemo(
     () => filteredEmployees.map((emp) => String(emp.id_unik ?? "")),
@@ -462,6 +545,111 @@ export default function KaryawanPage() {
           placeholder="Cari nama, kode, ID, atau divisi..."
           className="w-full rounded-xl border border-white/10 bg-slate-800/60 py-2.5 pl-9 pr-4 text-sm text-white placeholder-slate-500 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition"
         />
+      </div>
+
+      {/* ── Filter Dropdowns & Urutan ── */}
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        <select
+          id="mobile-karyawan-filter-divisi"
+          aria-label="Filter divisi"
+          value={filterDivisi}
+          onChange={(e) => setFilterDivisi(e.target.value)}
+          className="min-h-10 rounded-xl border border-white/10 bg-slate-800/60 px-2.5 text-xs text-slate-200 outline-none focus:border-sky-500"
+        >
+          <option value="">Semua Divisi</option>
+          {divisionOptions.map((div) => (
+            <option key={div} value={div}>
+              {div}
+            </option>
+          ))}
+        </select>
+
+        {(org?.cabang ?? []).length > 0 ? (
+          <select
+            id="mobile-karyawan-filter-cabang"
+            aria-label="Filter cabang"
+            value={filterCabang}
+            onChange={(e) => setFilterCabang(e.target.value)}
+            className="min-h-10 rounded-xl border border-white/10 bg-slate-800/60 px-2.5 text-xs text-slate-200 outline-none focus:border-sky-500"
+          >
+            <option value="">Semua Cabang</option>
+            {(org?.cabang ?? []).map((c) => (
+              <option key={c.id_cabang} value={c.id_cabang}>
+                {c.nama}
+              </option>
+            ))}
+          </select>
+        ) : null}
+
+        <select
+          id="mobile-karyawan-filter-jenis"
+          aria-label="Filter jenis personil"
+          value={filterJenis}
+          onChange={(e) => setFilterJenis(e.target.value)}
+          className="min-h-10 rounded-xl border border-white/10 bg-slate-800/60 px-2.5 text-xs text-slate-200 outline-none focus:border-sky-500"
+        >
+          <option value="">Semua Jenis</option>
+          {jenisOptions.map((jenis) => (
+            <option key={jenis} value={jenis}>
+              {jenis}
+            </option>
+          ))}
+        </select>
+
+        <select
+          id="mobile-karyawan-filter-shift"
+          aria-label="Filter shift"
+          value={filterShift}
+          onChange={(e) => setFilterShift(e.target.value)}
+          className="min-h-10 rounded-xl border border-white/10 bg-slate-800/60 px-2.5 text-xs text-slate-200 outline-none focus:border-sky-500"
+        >
+          <option value="">Semua Shift</option>
+          {shifts.map((s) => (
+            <option key={String(s.id_shift)} value={String(s.id_shift)}>
+              {String(s.nama_shift)}
+            </option>
+          ))}
+        </select>
+
+        <select
+          id="mobile-karyawan-sort"
+          aria-label="Urutkan daftar karyawan"
+          value={sortBy}
+          onChange={(e) =>
+            setSortBy(
+              e.target.value as
+                | "terbaru"
+                | "nama_asc"
+                | "nama_desc"
+                | "masuk_terbaru",
+            )
+          }
+          className="col-span-2 min-h-10 rounded-xl border border-white/10 bg-slate-800/60 px-2.5 text-xs text-slate-200 outline-none focus:border-sky-500"
+        >
+          <option value="terbaru">Urut: Terbaru Ditambahkan</option>
+          <option value="masuk_terbaru">Urut: Tanggal Masuk Terbaru</option>
+          <option value="nama_asc">Urut: Nama A–Z</option>
+          <option value="nama_desc">Urut: Nama Z–A</option>
+        </select>
+
+        {hasActiveFilters ? (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setFilterStatus("");
+              setFilterBackup("");
+              setFilterDivisi("");
+              setFilterCabang("");
+              setFilterJenis("");
+              setFilterShift("");
+              setSortBy("terbaru");
+            }}
+            className="col-span-2 min-h-9 rounded-xl border border-white/10 bg-slate-800 px-3 text-xs font-semibold text-slate-200 active:scale-95"
+          >
+            Reset Semua Filter
+          </button>
+        ) : null}
       </div>
 
       {/* ── Filter Chips (horizontal scroll) ── */}

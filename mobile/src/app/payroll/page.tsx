@@ -29,8 +29,16 @@ interface ComponentItem {
   name: string;
   category: "ALLOWANCE" | "DEDUCTION";
   calc_type: string;
+  basis_persen?: "BASIC" | "GROSS";
+  base_amount?: number;
   rate: number;
   nominal: number;
+}
+
+interface HolidayEntryItem {
+  tanggal: string;
+  jam: number;
+  alasan: string;
 }
 
 interface BpjsItem {
@@ -49,6 +57,11 @@ interface BreakdownSnapshot {
   overtime_index?: number;
   basic_salary?: number;
   overtime_salary?: number;
+  workday_overtime_salary?: number;
+  holiday_salary?: number;
+  total_hari_kerja?: number;
+  total_hari_libur?: number;
+  holiday_dates?: HolidayEntryItem[];
   components?: ComponentItem[];
   bpjs?: BpjsItem[];
   tax?: {
@@ -719,6 +732,21 @@ Status: Estimasi Real-Time ${companyName}`;
                   <span className="font-bold text-white text-sm">
                     {hadirHari} Hari
                   </span>
+                  {!isFlatDaily &&
+                  (estimateDetail.total_hari_libur ??
+                    parsedBreakdown.total_hari_libur ??
+                    0) > 0 ? (
+                    <span className="block text-[10px] text-slate-400 mt-0.5">
+                      {estimateDetail.total_hari_kerja ??
+                        parsedBreakdown.total_hari_kerja ??
+                        0}{" "}
+                      kerja ·{" "}
+                      {estimateDetail.total_hari_libur ??
+                        parsedBreakdown.total_hari_libur ??
+                        0}{" "}
+                      libur
+                    </span>
+                  ) : null}
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 block">
@@ -750,6 +778,40 @@ Status: Estimasi Real-Time ${companyName}`;
                 </div>
               </div>
 
+              {!isFlatDaily &&
+              (estimateDetail.holiday_dates?.length ||
+                parsedBreakdown.holiday_dates?.length) ? (
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs space-y-1">
+                  <div className="font-semibold text-amber-200">
+                    Kehadiran di Hari Libur / Di Luar Shift
+                  </div>
+                  <p className="text-[11px] text-slate-300">
+                    Sesuai PP 35/2021, jam kerja pada tanggal berikut masuk ke
+                    Upah Kerja Hari Libur:
+                  </p>
+                  <ul className="space-y-1 pt-0.5">
+                    {(
+                      estimateDetail.holiday_dates ??
+                      parsedBreakdown.holiday_dates ??
+                      []
+                    ).map((entry) => (
+                      <li
+                        key={entry.tanggal}
+                        className="flex flex-wrap justify-between gap-1 border-t border-white/5 pt-1 text-[11px] text-slate-200"
+                      >
+                        <span className="font-mono font-semibold">
+                          {entry.tanggal}
+                        </span>
+                        <span className="text-amber-200">{entry.alasan}</span>
+                        <span className="font-mono">
+                          {entry.jam.toFixed(2)}j
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
               {/* Bagian I: Penghasilan */}
               <div className="space-y-1.5">
                 <div className="font-bold text-sky-400 uppercase tracking-wider text-[11px] pb-1 border-b border-sky-500/20">
@@ -766,23 +828,65 @@ Status: Estimasi Real-Time ${companyName}`;
                   </span>
                 </div>
                 {isFlatDaily ? null : (
-                  <div className="flex justify-between py-1 border-b border-white/5">
-                    <span className="text-slate-300">
-                      Upah Lembur (Indeks{" "}
-                      {(estimateDetail.total_overtime_index || 0).toFixed(2)})
-                    </span>
-                    <span className="font-mono font-medium text-amber-300">
-                      {IDR.format(estimateDetail.overtime_salary)}
-                    </span>
-                  </div>
+                  <>
+                    <div className="flex justify-between py-1 border-b border-white/5">
+                      <span className="text-slate-300">
+                        Upah Lembur Hari Kerja (Indeks{" "}
+                        {(estimateDetail.total_overtime_index || 0).toFixed(2)})
+                      </span>
+                      <span className="font-mono font-medium text-amber-300">
+                        {IDR.format(
+                          estimateDetail.workday_overtime_salary ??
+                            parsedBreakdown.workday_overtime_salary ??
+                            estimateDetail.overtime_salary,
+                        )}
+                      </span>
+                    </div>
+                    {(estimateDetail.holiday_salary ??
+                      parsedBreakdown.holiday_salary ??
+                      0) > 0 ||
+                    (estimateDetail.total_holiday_hours ?? 0) > 0 ? (
+                      <div className="flex justify-between py-1 border-b border-white/5">
+                        <span className="text-slate-300">
+                          Upah Kerja Hari Libur (Indeks{" "}
+                          {(
+                            estimateDetail.total_holiday_overtime_index || 0
+                          ).toFixed(2)}
+                          )
+                        </span>
+                        <span className="font-mono font-medium text-amber-300">
+                          {IDR.format(
+                            estimateDetail.holiday_salary ??
+                              parsedBreakdown.holiday_salary ??
+                              0,
+                          )}
+                        </span>
+                      </div>
+                    ) : null}
+                  </>
                 )}
                 {allowances.map((comp) => (
                   <div
                     key={comp.id}
-                    className="flex justify-between py-1 border-b border-white/5"
+                    className="flex items-start justify-between gap-2 py-1 border-b border-white/5"
                   >
-                    <span className="text-slate-300">{comp.name}</span>
-                    <span className="font-mono font-medium text-emerald-300">
+                    <div className="text-slate-300">
+                      <div>
+                        {comp.name}
+                        {comp.calc_type === "PERCENTAGE"
+                          ? ` (${comp.rate}% ${comp.basis_persen === "GROSS" ? "Bruto" : "Gaji Pokok"})`
+                          : ""}
+                      </div>
+                      {comp.calc_type === "PERCENTAGE" &&
+                      comp.nominal === 0 &&
+                      comp.basis_persen !== "GROSS" ? (
+                        <div className="text-[10px] text-amber-300">
+                          Gaji pokok Rp 0 — ubah dasar ke Total Bruto bila ingin
+                          ikut upah hari libur.
+                        </div>
+                      ) : null}
+                    </div>
+                    <span className="font-mono font-medium text-emerald-300 shrink-0">
                       {IDR.format(comp.nominal)}
                     </span>
                   </div>
@@ -827,10 +931,25 @@ Status: Estimasi Real-Time ${companyName}`;
                 {deductions.map((comp) => (
                   <div
                     key={comp.id}
-                    className="flex justify-between py-1 border-b border-white/5"
+                    className="flex items-start justify-between gap-2 py-1 border-b border-white/5"
                   >
-                    <span className="text-slate-300">{comp.name}</span>
-                    <span className="font-mono text-rose-400">
+                    <div className="text-slate-300">
+                      <div>
+                        {comp.name}
+                        {comp.calc_type === "PERCENTAGE"
+                          ? ` (${comp.rate}% ${comp.basis_persen === "GROSS" ? "Bruto" : "Gaji Pokok"})`
+                          : ""}
+                      </div>
+                      {comp.calc_type === "PERCENTAGE" &&
+                      comp.nominal === 0 &&
+                      comp.basis_persen !== "GROSS" ? (
+                        <div className="text-[10px] text-amber-300">
+                          Gaji pokok Rp 0 — ubah dasar ke Total Bruto bila ingin
+                          ikut upah hari libur.
+                        </div>
+                      ) : null}
+                    </div>
+                    <span className="font-mono text-rose-400 shrink-0">
                       {IDR.format(comp.nominal)}
                     </span>
                   </div>
