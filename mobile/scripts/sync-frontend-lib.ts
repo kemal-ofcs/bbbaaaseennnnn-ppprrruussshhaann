@@ -17,6 +17,9 @@ const filesToCopy = [
   // Dropdown dengan kotak cari dan dialog konfirmasi: bergantung pada `Modal`
   // dan `components/inventory/gaya.ts` yang juga disalin.
   "components/ui/PilihCari.tsx",
+  // Nol di depan input angka ("0300" → "300"), dipasang di kedua shell.
+  "components/NolDepanAngka.tsx",
+  "components/NolDepanAngka.test.ts",
   // Isian organisasi HRIS (v36) di form karyawan: cabang, divisi, jabatan, atasan.
   "components/personnel/IsianOrganisasi.tsx",
   "components/ui/KonfirmasiData.tsx",
@@ -32,6 +35,8 @@ const filesToCopy = [
   "components/AutoTutupBukuRunner.tsx",
   // Masa simpan foto laporan perjalanan 90 hari, berjalan di setiap sesi login.
   "components/AutoFotoCleanupRunner.tsx",
+  // Audit keamanan P1b: daftar perangkat dan sakelar cabut (T-18).
+  "components/PerangkatTerdaftarCard.tsx",
   "lib/db.ts",
   "lib/db-schema.ts",
   "lib/db-migrations.ts",

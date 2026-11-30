@@ -15,6 +15,7 @@ import { AutoTutupBukuRunner } from "./AutoTutupBukuRunner";
 import { LicenseNotice } from "./license/LicenseNotice";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { MobileHeader } from "./MobileHeader";
+import { NolDepanAngka } from "./NolDepanAngka";
 import { PullToRefresh } from "./PullToRefresh";
 
 /** Durasi minimal indikator terlihat supaya tarikan tidak terasa "tidak melakukan apa-apa". */
@@ -81,6 +82,7 @@ export function MobileAppShell({
       <AutoTelegramRunner />
       <AutoTutupBukuRunner />
       <AutoFotoCleanupRunner />
+      <NolDepanAngka />
       <MobileHeader />
       <LicenseNotice />
       <PullToRefresh

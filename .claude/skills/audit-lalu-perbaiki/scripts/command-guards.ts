@@ -1,7 +1,7 @@
 // Daftar #[tauri::command] yang TIDAK memanggil require_permission.
 // Hasilnya daftar kandidat, bukan vonis: login, reset password, dan status
 // bootstrap memang sah tanpa sesi. Periksa sisanya satu per satu.
-// Jalankan dari root repo: bun .claude/skills/audit-perbaiki-sppg/scripts/command-guards.ts
+// Jalankan dari root repo: bun .claude/skills/audit-lalu-perbaiki/scripts/command-guards.ts
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 

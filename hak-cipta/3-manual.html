@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Manual Penggunaan - Manajemen Perusahaan</title>
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+<h1>Manual Penggunaan Manajemen Perusahaan</h1>
+<p class="kecil">Versi 1.0.0 &middot; Kemal Office Studio &middot; 2026</p>
+
+<h2>Daftar isi</h2>
+<ol>
+  <li>Mengenal aplikasi</li>
+  <li>Pemasangan dan persiapan pertama</li>
+  <li>Masuk dan keamanan akun</li>
+  <li>Tata letak layar</li>
+  <li>Urutan pengisian data awal</li>
+  <li>Absensi dengan kartu QR</li>
+  <li>Kehadiran: koreksi, riwayat, dan pemantauan</li>
+  <li>SDM: karyawan, HRIS, cuti, dan ID Card</li>
+  <li>Shift, hari libur, penggajian, dan kasbon</li>
+  <li>Perjalanan: surat jalan dan laporan driver</li>
+  <li>Keuangan dan inventaris</li>
+  <li>Sistem: pengaturan, operator, dan cadangan data</li>
+  <li>Bekerja tanpa internet dan sinkronisasi</li>
+  <li>Masalah yang sering ditemui</li>
+</ol>
+
+<!-- 1 -->
+<section class="bab">
+<h1>1. Mengenal aplikasi</h1>
+<p>Manajemen Perusahaan adalah aplikasi untuk mengurus administrasi karyawan dari satu tempat: absensi, data kepegawaian, cuti, penggajian, kasbon, perjalanan driver, pembukuan, dan inventaris.</p>
+
+<h2>Tiga bentuk aplikasi</h2>
+<table>
+  <tr><th style="width:22%">Bentuk</th><th>Dipakai untuk</th><th style="width:30%">Butuh internet?</th></tr>
+  <tr><td>Desktop</td><td>Komputer HRD, admin, bagian keuangan, dan terminal scan di pintu masuk (Windows, macOS, Linux).</td><td>Tidak selalu. Data dikirim saat jaringan kembali.</td></tr>
+  <tr><td>Android</td><td>Ponsel petugas scan, karyawan lapangan, dan driver.</td><td>Tidak selalu. Data dikirim saat jaringan kembali.</td></tr>
+  <tr><td>Web</td><td>Dibuka lewat browser dari mana saja.</td><td>Ya.</td></tr>
+</table>
+<p>Ketiganya memakai satu database yang sama. Laporan driver dari ponsel akan muncul di komputer admin, begitu juga sebaliknya.</p>
+
+<h2>Peran pengguna</h2>
+<p>Setiap akun punya satu peran (role). Peran menentukan menu yang tampil dan tindakan yang boleh dilakukan. Contoh pembagian yang umum:</p>
+<table>
+  <tr><th style="width:25%">Peran</th><th>Pekerjaan utama</th></tr>
+  <tr><td>Superadmin</td><td>Memegang seluruh sistem, membuat akun dan peran, mengubah pengaturan keamanan.</td></tr>
+  <tr><td>Admin / HRD</td><td>Data karyawan, HRIS, cuti, shift, dan koreksi absensi.</td></tr>
+  <tr><td>Keuangan</td><td>Penggajian, kasbon, pembukuan, dan upah driver.</td></tr>
+  <tr><td>Dispatcher</td><td>Surat jalan dan pemantauan perjalanan.</td></tr>
+  <tr><td>Driver</td><td>Lapor Perjalanan dari ponsel.</td></tr>
+  <tr><td>Petugas scan</td><td>QR Scanner di terminal pintu masuk.</td></tr>
+</table>
+<p class="catatan">Nama dan isi peran bisa diatur sendiri oleh Superadmin di menu <b>Operator</b>. Bila sebuah menu tidak tampil, artinya peran Anda belum diberi izin untuk menu itu.</p>
+</section>
+
+<!-- 2 -->
+<section class="bab">
+<h1>2. Pemasangan dan persiapan pertama</h1>
+
+<h2>Memasang aplikasi</h2>
+<ul>
+  <li><b>Desktop (Windows):</b> jalankan berkas pemasang dari Kemal Office Studio, ikuti langkahnya sampai selesai, lalu buka aplikasinya dari menu Start.</li>
+  <li><b>Android:</b> pasang berkas APK yang diberikan. Bila ponsel menolak, izinkan pemasangan dari sumber tersebut di pengaturan ponsel.</li>
+  <li><b>Web:</b> buka alamat situs aplikasi perusahaan Anda di browser.</li>
+</ul>
+
+<h2>Menghubungkan database</h2>
+<p>Saat pertama dibuka, aplikasi Desktop dan Android meminta alamat database. Data ini biasanya diberikan oleh Kemal Office Studio atau pengelola server perusahaan.</p>
+<ol>
+  <li>Pilih jenis database: <b>Turso Cloud</b> atau <b>server database perusahaan sendiri</b>.</li>
+  <li>Isi alamat database.</li>
+  <li>Isi <b>Auth Token</b>. Untuk server di jaringan kantor, token boleh dikosongkan bila server tidak memakainya.</li>
+  <li>Tekan <b>Cek database</b>. Aplikasi memeriksa apakah database bisa dipakai dan apakah sudah punya akun.</li>
+  <li>Bila database sudah punya akun, tekan <b>Gunakan database ini &amp; lanjut login</b>.</li>
+</ol>
+<p class="catatan">Auth Token disimpan terenkripsi di perangkat dan tidak bisa dibaca kembali dari layar. Simpan salinannya di tempat aman.</p>
+
+<h2>Membuat Superadmin pertama</h2>
+<p>Bila database masih kosong, aplikasi menampilkan <b>Buat Superadmin pertama</b>. Akun ini memegang seluruh sistem dan hanya bisa dibuat sekali.</p>
+<ol>
+  <li>Isi nama, username, email, nomor HP, dan password.</li>
+  <li>Ulangi password di kolom konfirmasi dengan isi yang sama persis.</li>
+  <li>Tekan <b>Aktifkan Superadmin</b>.</li>
+  <li>Aplikasi menampilkan <b>delapan kode pemulihan</b>. Cetak atau tulis kode itu dan simpan di tempat aman. Kode ini satu-satunya cara memulihkan akun Superadmin bila password lupa dan tidak ada email.</li>
+</ol>
+
+<h2>Lisensi</h2>
+<p>Status lisensi terlihat di <b>Pengaturan &rarr; Lisensi</b> pada Desktop dan Android. Bila aplikasi meminta aktivasi, kirim kode perangkat yang tampil di layar itu ke Kemal Office Studio untuk dibuatkan berkas lisensi.</p>
+</section>
+
+<!-- 3 -->
+<section class="bab">
+<h1>3. Masuk dan keamanan akun</h1>
+
+<h2>Masuk</h2>
+<ol>
+  <li>Isi <b>Username / Kode Operator</b> dan <b>Kata Sandi / PIN</b>.</li>
+  <li>Tekan <b>Masuk Aplikasi</b>. Centang <b>Ingat username</b> bila perangkat itu dipakai sendiri.</li>
+  <li>Bila verifikasi dua langkah aktif, masukkan kode 6 angka dari aplikasi autentikator di ponsel.</li>
+</ol>
+<p>Di Desktop dan Android, akun yang pernah masuk saat online tetap bisa masuk ketika jaringan mati, selama batas waktu yang ditentukan aplikasi.</p>
+
+<h2>Lupa password</h2>
+<p>Tekan <b>Lupa Password?</b> di layar masuk, lalu ikuti langkahnya: cari akun, pastikan identitas, dan ambil foto wajah. Setelah itu salah satu jalur berikut berlaku:</p>
+<ul>
+  <li><b>Email:</b> tautan reset dikirim ke email akun, bila perusahaan sudah mengatur email.</li>
+  <li><b>Persetujuan di aplikasi:</b> permintaan menunggu disetujui oleh petugas yang berwenang.</li>
+  <li><b>Kode pemulihan cetak:</b> masukkan salah satu kode yang dicetak saat akun dibuat. Setiap kode hanya berlaku sekali.</li>
+</ul>
+
+<h3>Untuk petugas yang menyetujui</h3>
+<ol>
+  <li>Buka <b>Riwayat Reset</b>. Permintaan baru berstatus <b>Menunggu Persetujuan</b>.</li>
+  <li>Periksa foto wajah pemohon, skor liveness, dan identitas yang diketik pemohon. Pastikan foto itu memang pemilik akun.</li>
+  <li>Tekan <b>Setujui</b>. Aplikasi menampilkan kode reset <b>satu kali saja</b>. Sampaikan kode itu langsung ke pemohon. Bila ragu, tekan <b>Tolak</b>.</li>
+</ol>
+
+<h2>Menjaga akun</h2>
+<p>Di <b>Pengaturan &rarr; Akun &amp; Keamanan</b> Anda bisa:</p>
+<ul>
+  <li>mengganti password,</li>
+  <li>menyalakan verifikasi dua langkah dengan memindai kode QR memakai aplikasi autentikator,</li>
+  <li>menerbitkan ulang kode pemulihan. Kode lama langsung tidak berlaku, jadi buang cetakan lama.</li>
+</ul>
+</section>
+
+<!-- 4 -->
+<section class="bab">
+<h1>4. Tata letak layar</h1>
+<p>Di Web dan Desktop, layar terbagi dua: menu di sisi kiri dan isi halaman di sisi kanan. Tombol garis tiga di pojok kiri atas menyembunyikan atau memunculkan menu.</p>
+<table>
+  <tr><th style="width:26%">Kelompok menu</th><th>Isi</th></tr>
+  <tr><td>Absensi</td><td>Home, QR Scanner, Dashboard, Riwayat, Audit Absensi, Foto Absensi, Pendaftaran Wajah, Operasional</td></tr>
+  <tr><td>SDM</td><td>Karyawan, HRIS, Cuti &amp; Izin, ID Card, Shift, Hari Libur, Penggajian, Kasbon</td></tr>
+  <tr><td>Perjalanan</td><td>Surat Jalan, Lapor Perjalanan</td></tr>
+  <tr><td>Keuangan &amp; Aset</td><td>Keuangan, Inventaris</td></tr>
+  <tr><td>Sistem</td><td>Operator, Riwayat Reset, Pengaturan</td></tr>
+</table>
+
+<h2>Menu di Android</h2>
+<p>Di Android, menu ada di bilah bawah layar: <b>Beranda</b> (Dashboard), <b>Karyawan</b>, <b>Scanner</b>, <b>Riwayat</b>, dan <b>Menu</b> untuk semua menu lain. Menu yang tampil tetap mengikuti izin peran Anda.</p>
+
+<h2>Halaman Home</h2>
+<p>Halaman pertama setelah masuk, berisi ringkasan aktivitas hari ini dan pintasan ke pekerjaan harian seperti memindai QR dan membuka riwayat.</p>
+
+<h2>Tab dan konfirmasi</h2>
+<p>Banyak halaman memakai <b>tab</b> di bagian atas untuk memisahkan pekerjaan, misalnya tab <b>Karyawan</b>, <b>Struktur</b>, dan <b>Kinerja</b> di halaman HRIS.</p>
+<p>Saat Anda menyimpan perubahan penting, aplikasi meminta konfirmasi lebih dulu. Baca ringkasannya, lalu tekan simpan bila sudah benar.</p>
+<p>Tampilan terang dan gelap bisa diganti lewat tombol tema di bilah atas layar.</p>
+</section>
+
+<!-- 5 -->
+<section class="bab">
+<h1>5. Urutan pengisian data awal</h1>
+<p>Isi data dengan urutan di bawah. Setiap langkah dipakai oleh langkah sesudahnya.</p>
+<table>
+  <tr><th style="width:6%">No</th><th style="width:30%">Menu</th><th>Yang diisi</th></tr>
+  <tr><td>1</td><td>Pengaturan &rarr; Umum</td><td>Nama perusahaan, logo, alamat, dan pimpinan yang tampil di kartu dan laporan.</td></tr>
+  <tr><td>2</td><td>Pengaturan &rarr; Absensi</td><td>Lokasi kantor, foto bukti, verifikasi wajah, dan aturan scan.</td></tr>
+  <tr><td>3</td><td>Shift</td><td>Jam masuk dan pulang setiap shift.</td></tr>
+  <tr><td>4</td><td>Hari Libur</td><td>Kalender libur tahun berjalan.</td></tr>
+  <tr><td>5</td><td>HRIS &rarr; Organisasi, Struktur</td><td>Divisi, jabatan, dan atasan langsung.</td></tr>
+  <tr><td>6</td><td>Karyawan</td><td>Data karyawan beserta divisi, jabatan, dan shift.</td></tr>
+  <tr><td>7</td><td>Penggajian &rarr; Konfigurasi</td><td>Rate gaji, tunjangan, potongan, lembur, PPh 21, dan BPJS.</td></tr>
+  <tr><td>8</td><td>ID Card</td><td>Desain kartu dan cetak untuk semua karyawan.</td></tr>
+  <tr><td>9</td><td>Surat Jalan &rarr; Armada &amp; lokasi</td><td>Kendaraan, lokasi pool, muat, dan bongkar (bila memakai modul perjalanan).</td></tr>
+  <tr><td>10</td><td>Operator</td><td>Akun untuk HRD, keuangan, dispatcher, driver, dan petugas scan.</td></tr>
+</table>
+</section>
+
+<!-- 6 -->
+<section class="bab">
+<h1>6. Absensi dengan kartu QR</h1>
+
+<h2>Membuat dan mencetak kartu</h2>
+<p>Halaman <b>ID Card</b> punya tiga tab:</p>
+<ul>
+  <li><b>Desain Template:</b> atur tampilan kartu sisi depan dan belakang. Klik dan geser teks, foto, logo, atau QR langsung di pratinjau. Setiap elemen (nama, jabatan, divisi, NIK, QR, dan lainnya) bisa dinyalakan atau dimatikan, dan <b>Tambah Elemen</b> menambah isian baru. Kartu bisa berbentuk tegak (portrait) atau mendatar (landscape).</li>
+  <li><b>Setting Layout:</b> tata letak kartu di lembar A4.</li>
+  <li><b>Daftar &amp; Cetak Kartu:</b> pilih karyawan, lalu cetak. Kartu berukuran CR80 (ukuran kartu ATM) dan dicetak di A4 lengkap dengan tanda potong.</li>
+</ul>
+<p>Setiap karyawan punya kode QR sendiri yang dibuat otomatis saat datanya disimpan. Kartu yang hilang bisa dicetak ulang.</p>
+
+<h2>Memindai kartu</h2>
+<ol>
+  <li>Buka <b>QR Scanner</b> di terminal atau ponsel petugas.</li>
+  <li>Pilih kamera otomatis, atau pakai alat pembaca QR USB/nirkabel.</li>
+  <li>Arahkan kartu ke kamera. Aplikasi mencatat jam masuk atau jam pulang sesuai shift karyawan itu, dan menyebut hasilnya di layar.</li>
+</ol>
+<p>Bila pengaturan mewajibkannya, aplikasi juga mengambil foto bukti, memeriksa lokasi, dan mencocokkan wajah dengan pemilik kartu. Wajah yang tidak terbaca tidak menahan absensi; hasilnya dicatat untuk diperiksa di <b>Foto Absensi</b>.</p>
+
+<h2>Aturan jam</h2>
+<ul>
+  <li>Jam yang tercatat adalah jam sistem (WIB), bukan jam yang tampil di perangkat.</li>
+  <li>Scan masuk hanya diterima di jendela waktu sebelum jam masuk yang diatur di <b>Shift</b>. Lewat dari toleransi dicatat terlambat.</li>
+  <li>Untuk shift malam (jam pulang lebih awal dari jam masuk), scan pulang dihitung untuk hari berikutnya.</li>
+  <li>Karyawan bisa punya beberapa sesi kerja dalam sehari bila shift-nya mengizinkan.</li>
+  <li>Pada hari libur, scan ditolak kecuali untuk shift atau divisi yang dikecualikan di <b>Hari Libur</b>.</li>
+</ul>
+</section>
+
+<!-- 7 -->
+<section class="bab">
+<h1>7. Kehadiran: koreksi, riwayat, dan pemantauan</h1>
+
+<h2>Dashboard</h2>
+<p>Rekap kehadiran per tanggal atau rentang tanggal: jumlah karyawan aktif, hadir, terlambat, dan tidak hadir, tren minggu ini, serta tombol <b>Ekspor Laporan Excel</b>. Di bawahnya ada tab <b>Rekap Harian</b>, <b>Rekap Bulanan</b>, dan <b>Papan Peringkat</b> karyawan terajin.</p>
+
+<h2>Riwayat</h2>
+<p>Tab <b>Log Scan</b> menampilkan setiap scan apa adanya. Tab <b>Absensi Harian</b> menampilkan rekap per karyawan per hari: jam masuk, jam pulang, dan statusnya. Keduanya bisa disaring dan diekspor ke Excel.</p>
+
+<h2>Operasional</h2>
+<ul>
+  <li><b>Koreksi Admin:</b> memperbaiki absensi yang salah, misalnya lupa scan pulang atau sebenarnya izin. Pilih karyawan dan tanggal, isi jam atau jenis koreksi, beri alasan, lalu simpan. Status terlambat dihitung ulang otomatis.</li>
+  <li><b>Penugasan Backup:</b> menugaskan karyawan pengganti untuk shift karyawan lain.</li>
+  <li><b>Import Manual:</b> memasukkan data absensi dari berkas Excel.</li>
+</ul>
+
+<h2>Audit Absensi</h2>
+<ol>
+  <li>Pilih tanggal, lalu tekan <b>Muat Ulang</b>.</li>
+  <li>Baca kartu ringkasan: <b>Skor Kualitas</b>, <b>Wajib Absen</b>, <b>Belum Scan Masuk</b>, <b>Belum Scan Pulang</b>, <b>Perlu Verifikasi</b>, dan <b>Alfa</b>.</li>
+  <li>Di daftar temuan, saring <b>Perlu Tindakan</b> lebih dulu. Perbaiki yang memang salah lewat <b>Operasional &rarr; Koreksi Admin</b>. Temuan <b>Informasi</b> biasanya hanya berarti jendela scan belum tutup.</li>
+</ol>
+
+<h2>Foto Absensi</h2>
+<p>Berisi foto yang diambil terminal saat scan. Setiap foto mencatat waktu scan, alamat IP perangkat, operator, dan hasil pencocokan wajah (<b>Cocok</b>, <b>Tidak Cocok</b>, atau <b>Tidak Diperiksa</b>). Periksa foto berstatus <b>Tidak Cocok</b>: bisa jadi kartu dipakai orang lain. Petugas berwenang bisa menghapus foto atau membersihkan foto lama.</p>
+
+<h2>Pendaftaran Wajah</h2>
+<ol>
+  <li>Cari nama karyawan. Statusnya tampil sebagai <b>Terdaftar</b>, <b>Belum terdaftar</b>, atau <b>Perlu daftar ulang</b>.</li>
+  <li>Tekan <b>Daftarkan</b>, minta karyawan menghadap lurus ke kamera di tempat yang cukup terang, lalu tekan <b>Ambil sampel wajah</b>.</li>
+</ol>
+<p>Untuk banyak karyawan sekaligus, pakai <b>Daftar massal dari foto profil</b>. Fitur ini berlaku bila verifikasi wajah dinyalakan di <b>Pengaturan &rarr; Absensi</b>.</p>
+</section>
+
+<!-- 8 -->
+<section class="bab">
+<h1>8. SDM: karyawan, HRIS, cuti, dan ID Card</h1>
+
+<h2>Karyawan</h2>
+<ol>
+  <li>Buka <b>Karyawan</b>, lalu tekan tombol tambah.</li>
+  <li>Isi data karyawan: nama, divisi, jabatan, nomor HP, jenis kelamin, dan shift kerja.</li>
+  <li>Simpan. Kode QR untuk kartu dibuat otomatis.</li>
+</ol>
+<p>Daftar karyawan bisa dicari dan disaring per divisi, status, dan tipe. Setiap baris punya tombol <b>Detail</b>, <b>QR</b>, dan <b>Edit</b>. Karyawan yang dihapus dinonaktifkan, tidak dibuang, sehingga riwayat absensinya tetap ada.</p>
+
+<h2>HRIS</h2>
+<table>
+  <tr><th style="width:24%">Tab</th><th>Kegunaan</th></tr>
+  <tr><td>Karyawan</td><td>Rincian per karyawan: data pribadi, data keuangan, kontrak kerja, dan dokumen. Bagian <b>Perlu perhatian</b> di atas menampilkan hal yang harus segera ditangani, misalnya pengajuan yang sudah lama menunggu. Data diri banyak karyawan bisa dimasukkan lewat <b>Impor data diri</b>.</td></tr>
+  <tr><td>Struktur</td><td>Bagan atasan dan bawahan.</td></tr>
+  <tr><td>Organisasi</td><td>Divisi dan jabatan.</td></tr>
+  <tr><td>Kinerja</td><td>Penilaian kinerja karyawan.</td></tr>
+  <tr><td>Keluar</td><td>Karyawan yang berhenti beserta catatannya.</td></tr>
+  <tr><td>Rekrutmen</td><td>Penerimaan karyawan baru.</td></tr>
+  <tr><td>Pelatihan</td><td>Riwayat pelatihan karyawan.</td></tr>
+</table>
+<p class="catatan">Data pribadi, keuangan, dan dokumen karyawan hanya disimpan di database pusat. Halaman ini membutuhkan jaringan.</p>
+
+<h2>Cuti &amp; Izin</h2>
+<ol>
+  <li>Karyawan mengajukan cuti, izin, atau sakit beserta tanggal dan alasannya.</li>
+  <li>Atasan atau HRD meninjau pengajuan, lalu menyetujui atau menolak.</li>
+  <li>Pengajuan yang disetujui tidak dicatat Alfa, dan dihitung di gaji sesuai jenisnya.</li>
+</ol>
+</section>
+
+<!-- 9 -->
+<section class="bab">
+<h1>9. Shift, hari libur, penggajian, dan kasbon</h1>
+
+<h2>Shift</h2>
+<p>Atur jam masuk, jam pulang, jendela awal scan, toleransi terlambat, istirahat, jam kerja normal, dan shift malam. Contoh: Shift Pagi, Shift Siang, Shift Malam, Satpam, atau Fleksibel.</p>
+
+<h2>Hari Libur</h2>
+<p>Tambahkan libur satu per satu atau sekaligus. Bila ada kelompok yang tetap masuk pada hari libur, tambahkan pengecualiannya per shift atau divisi.</p>
+
+<h2>Penggajian</h2>
+<p>Halaman utama Penggajian menampilkan estimasi upah untuk periode yang dipilih: jumlah karyawan aktif, total jam reguler, total jam lembur, dan estimasi total pembayaran. Setiap karyawan punya tombol <b>Detail / Slip</b>.</p>
+<ol>
+  <li><b>Siapkan konfigurasi</b> di <b>Konfigurasi Gaji</b>: rate gaji per jam atau harian per karyawan (bisa diisi massal), komponen tunjangan dan potongan, jenjang lembur sesuai PP 35/2021, PPh 21, dan BPJS.</li>
+  <li><b>Pilih periode</b> (Bulan Ini, Bulan Lalu, atau tanggal tertentu), lalu tekan <b>Terapkan Filter</b> dan periksa estimasinya.</li>
+  <li><b>Buat batch</b> penggajian di <b>Batch Runs</b>. Batch melewati tahap diajukan, ditinjau, lalu disetujui oleh pejabat yang berwenang. Batch yang salah bisa ditolak dan dibuat ulang.</li>
+  <li><b>Bayar.</b> Setelah disetujui, unduh <b>berkas transfer</b> untuk bank dan cetak slip gaji.</li>
+</ol>
+<p>Rekening sumber dan susunan kolom berkas transfer diatur di <b>Pengaturan &rarr; Transfer Bank</b>. Format Excel umum selalu tersedia; format khusus bank hanya muncul untuk rekening debet bank tersebut.</p>
+<p class="catatan">Batch yang sudah dibayar tidak dihitung ulang walaupun tarif berubah. Setiap batch menyimpan tarif yang berlaku saat dibuat.</p>
+
+<h2>Kasbon</h2>
+<p>Catat pinjaman karyawan beserta jumlah cicilannya. Cicilan dipotong otomatis saat penggajian. Sisa kasbon dihitung dari cicilan yang benar-benar dipotong atau dilunasi, dan setiap uang yang berpindah tercatat di pembukuan.</p>
+</section>
+
+<!-- 10 -->
+<section class="bab">
+<h1>10. Perjalanan: surat jalan dan laporan driver</h1>
+
+<h2>Surat Jalan (untuk admin dan dispatcher)</h2>
+<table>
+  <tr><th style="width:24%">Tab</th><th>Kegunaan</th></tr>
+  <tr><td>Armada &amp; lokasi</td><td>Daftar kendaraan (nama, plat), lokasi <b>Pool</b>, <b>Muat</b>, dan <b>Bongkar</b> beserta koordinat dan radiusnya, tarif upah, dan awalan nomor surat jalan.</td></tr>
+  <tr><td>Surat jalan</td><td>Membuat, mencetak, dan memantau surat jalan.</td></tr>
+  <tr><td>Upah</td><td>Membayar upah driver per surat jalan dan mencetak tanda terimanya.</td></tr>
+  <tr><td>Unduh foto</td><td>Mengunduh foto laporan driver.</td></tr>
+</table>
+
+<h3>Membuat surat jalan</h3>
+<ol>
+  <li>Di tab <b>Surat jalan</b>, buat surat jalan baru.</li>
+  <li>Isi tanggal, driver, kendaraan, tujuan, barang muatan, dan upah.</li>
+  <li>Simpan dan cetak, lalu serahkan ke driver.</li>
+</ol>
+<p>Status surat jalan (<b>Direncanakan</b>, <b>Berjalan</b>, <b>Selesai</b>, <b>Dibatalkan</b>, <b>Tidak Jalan</b>) dihitung dari laporan driver, tidak diketik. Dari rincian surat jalan, dispatcher bisa menyetujui atau menolak permintaan ganti driver atau kendaraan, menutup perjalanan sebagai selesai, membatalkannya, atau memindahkan upah.</p>
+
+<h3>Tanda laporan janggal</h3>
+<p>Aplikasi menandai laporan yang perlu ditinjau, misalnya:</p>
+<ul>
+  <li>lokasi palsu terdeteksi di HP, atau akurasi GPS buruk,</li>
+  <li>dilaporkan di luar radius lokasi terdaftar,</li>
+  <li>jam HP diubah, atau perpindahan terlalu cepat (lebih dari 150 km/jam),</li>
+  <li>laporan tanpa foto atau tanpa GPS,</li>
+  <li>jumlah dimuat berbeda dari surat jalan, atau ada muatan yang belum dibongkar,</li>
+  <li>upah tercatat di lebih dari satu pembayaran.</li>
+</ul>
+
+<h2>Lapor Perjalanan (untuk driver di ponsel)</h2>
+<ol>
+  <li>Buka <b>Lapor Perjalanan</b> dan pilih surat jalan yang sedang dijalankan.</li>
+  <li>Laporkan setiap tahap sesuai urutannya: <b>Berangkat</b> dari pool, <b>Tiba Muat</b>, <b>Selesai Muat</b> (catat barang yang dimuat), <b>Tiba Bongkar</b>, <b>Selesai Bongkar</b> (catat barang yang diturunkan), lalu <b>Selesai</b>.</li>
+  <li>Setiap laporan disertai foto dan lokasi. Tunggu lokasi GPS didapat sebelum mengambil foto.</li>
+  <li>Bila ada masalah di jalan, pilih <b>Lapor kendala</b>: macet, kendaraan rusak, ban, kecelakaan, cuaca, antre muat/bongkar, atau lainnya.</li>
+  <li>Bila kendaraan atau driver harus diganti, ajukan ganti. Permintaan itu menunggu keputusan dispatcher.</li>
+</ol>
+<p class="catatan">Laporan tersimpan di ponsel dan terkirim otomatis saat ada sinyal. Jangan mengubah jam ponsel; aplikasi akan menandai laporannya.</p>
+</section>
+
+<!-- 11 -->
+<section class="bab">
+<h1>11. Keuangan dan inventaris</h1>
+
+<h2>Keuangan (Pembukuan)</h2>
+<table>
+  <tr><th style="width:24%">Tab</th><th>Kegunaan</th></tr>
+  <tr><td>Bagan Akun</td><td>Daftar akun (kas, bank, pendapatan, beban, dan seterusnya). Diisi pertama kali.</td></tr>
+  <tr><td>Jurnal</td><td>Mencatat transaksi lewat <b>Catat jurnal</b>. Kasbon dan pembelian inventaris masuk ke sini otomatis.</td></tr>
+  <tr><td>Dari Inventaris, Cicilan</td><td>Transaksi pembelian barang dan cicilannya.</td></tr>
+  <tr><td>Buku Besar, Neraca Saldo</td><td>Saldo setiap akun, dihitung dari jurnal.</td></tr>
+  <tr><td>Laporan</td><td>Laporan keuangan, bisa diekspor ke Excel.</td></tr>
+  <tr><td>Tutup Buku</td><td>Mengunci periode yang sudah selesai.</td></tr>
+</table>
+<p class="catatan">Jurnal yang salah tidak dihapus. Batalkan dengan jurnal pembalik, lalu catat jurnal yang benar.</p>
+
+<h2>Inventaris</h2>
+<table>
+  <tr><th style="width:24%">Tab</th><th>Kegunaan</th></tr>
+  <tr><td>Ringkasan</td><td>Barang kedaluwarsa, stok menipis, stok minus, barang belum kembali, barang sedang diservis, dan rekap pengadaan per sumber dana.</td></tr>
+  <tr><td>Barang</td><td>Daftar jenis barang.</td></tr>
+  <tr><td>Catat Mutasi</td><td>Mencatat barang masuk, keluar, berpindah tempat, atau berubah kondisi.</td></tr>
+  <tr><td>Kedaluwarsa</td><td>Barang yang mendekati atau melewati tanggal kedaluwarsa.</td></tr>
+  <tr><td>Dipinjam</td><td>Barang yang sedang dipinjam dan siapa peminjamnya.</td></tr>
+  <tr><td>Servis</td><td>Barang yang sedang diperbaiki.</td></tr>
+  <tr><td>Pengajuan</td><td>Permintaan pembelian barang dan persetujuannya.</td></tr>
+  <tr><td>Opname</td><td>Penghitungan fisik barang dan selisihnya dengan catatan.</td></tr>
+  <tr><td>Kartu Stok</td><td>Riwayat lengkap satu barang.</td></tr>
+</table>
+<p>Jumlah stok tidak diketik langsung. Stok selalu dihitung dari catatan mutasi, jadi setiap perubahan harus dicatat lewat <b>Catat Mutasi</b> atau <b>Opname</b>.</p>
+</section>
+
+<!-- 12 -->
+<section class="bab">
+<h1>12. Sistem: pengaturan, operator, dan cadangan data</h1>
+
+<h2>Pengaturan</h2>
+<table>
+  <tr><th style="width:26%">Tab</th><th>Isi</th></tr>
+  <tr><td>Umum</td><td>Identitas perusahaan dan logo.</td></tr>
+  <tr><td>Akun &amp; Keamanan</td><td>Ganti password, verifikasi dua langkah, kode pemulihan.</td></tr>
+  <tr><td>Absensi</td><td>Foto bukti, verifikasi wajah, batas alamat IP, lokasi kantor, dan aturan scan.</td></tr>
+  <tr><td>Notifikasi</td><td>Email pengirim untuk reset password dan notifikasi grup Telegram.</td></tr>
+  <tr><td>Data &amp; Sinkronisasi</td><td>Cadangan dan pemulihan database, perangkat terdaftar, dan status sinkronisasi.</td></tr>
+  <tr><td>Lisensi</td><td>Status dan masa berlaku lisensi (Desktop dan Android).</td></tr>
+  <tr><td>Transfer Bank</td><td>Rekening perusahaan sumber transfer gaji dan susunan kolom berkas transfer.</td></tr>
+</table>
+
+<h2>Notifikasi Telegram internal</h2>
+<p>Pemberitahuan untuk staf dikirim lewat bot Telegram ke grup internal per bidang: <b>Pimpinan</b>, <b>HRD</b>, <b>Keuangan</b>, <b>Inventaris</b>, dan <b>Armada</b>. Pengaturan ini hanya bisa dibuka Superadmin.</p>
+<ol>
+  <li>Buat bot lewat <b>@BotFather</b> di Telegram dan salin tokennya.</li>
+  <li>Buka <b>Pengaturan &rarr; Notifikasi</b>, bagian <b>Notifikasi Grup Telegram</b>, lalu tempel token tersebut. Token tidak pernah ditampilkan kembali.</li>
+  <li>Tambahkan bot ke setiap grup, lalu kirim <code>/start</code> di grup itu.</li>
+  <li>Kembali ke aplikasi, pilih grup untuk tiap bidang, lalu nyalakan <b>Aktifkan notifikasi Telegram</b>.</li>
+</ol>
+<p class="kecil">Kejadian sebelum notifikasi dinyalakan tidak dikirim. Perbarui semua aplikasi Desktop dan Android sebelum menyalakannya.</p>
+
+<h2>Operator</h2>
+<ol>
+  <li>Buat peran dan centang izin yang boleh dipakai.</li>
+  <li>Buat akun pengguna dan pilih perannya, lalu berikan username dan password awal ke pengguna. Minta pengguna mengganti password lewat <b>Pengaturan &rarr; Akun &amp; Keamanan</b>.</li>
+</ol>
+<p>Bila izin sebuah peran diubah, pengguna dengan peran itu harus masuk ulang. Perubahan keamanan hanya bisa dilakukan Superadmin saat online.</p>
+
+<h2>Riwayat Reset</h2>
+<p>Setiap pengajuan Lupa Password tercatat di sini, lengkap dengan foto wajah pemohon, hasil uji liveness, jalur yang dipakai, dan apakah password akhirnya berhasil diganti. Dari halaman ini petugas menyetujui atau menolak permintaan (lihat bab 3).</p>
+
+<h2>Cadangan dan pemulihan data</h2>
+<ol>
+  <li>Buka <b>Pengaturan &rarr; Data &amp; Sinkronisasi</b>.</li>
+  <li>Tekan tombol ekspor cadangan. Isi frasa sandi bila ingin berkas cadangan dienkripsi, dan simpan frasa sandi itu.</li>
+  <li>Simpan berkas cadangan di luar komputer, misalnya flashdisk atau penyimpanan awan.</li>
+</ol>
+<p>Saat memulihkan, aplikasi memeriksa berkas cadangan lebih dulu dan menyimpan database lama di sebelahnya, sehingga data lama tidak hilang bila pemulihan dibatalkan.</p>
+<p class="catatan">Buat cadangan minimal seminggu sekali, dan setiap kali sebelum tutup buku atau penggajian.</p>
+</section>
+
+<!-- 13 -->
+<section class="bab">
+<h1>13. Bekerja tanpa internet dan sinkronisasi</h1>
+<ul>
+  <li>Aplikasi Desktop dan Android tetap bisa dipakai saat jaringan mati: scan kartu, laporan driver, dan sebagian besar pencatatan lain.</li>
+  <li>Perubahan disimpan di perangkat dan dikirim otomatis ke database pusat begitu jaringan kembali.</li>
+  <li>Data dari perangkat lain ditarik secara berkala.</li>
+  <li>Status sinkronisasi dan jumlah data yang belum terkirim terlihat di <b>Pengaturan &rarr; Data &amp; Sinkronisasi</b>.</li>
+  <li>Beberapa halaman selalu butuh jaringan karena datanya hanya ada di database pusat: data pribadi dan dokumen di HRIS, serta perubahan keamanan akun.</li>
+</ul>
+<p class="catatan">Jangan mencopot aplikasi atau menghapus data perangkat saat masih ada data yang belum terkirim. Data itu akan hilang.</p>
+</section>
+
+<!-- 14 -->
+<section class="bab">
+<h1>14. Masalah yang sering ditemui</h1>
+<table>
+  <tr><th style="width:34%">Masalah</th><th>Yang perlu dilakukan</th></tr>
+  <tr><td>Menu tertentu tidak tampil.</td><td>Peran Anda belum diberi izin. Minta Superadmin menambahkannya di <b>Operator</b>, lalu masuk ulang.</td></tr>
+  <tr><td>Kamera scanner tidak menyala.</td><td>Izinkan akses kamera untuk aplikasi di pengaturan perangkat, lalu buka ulang halaman QR Scanner.</td></tr>
+  <tr><td>Scan ditolak padahal kartu benar.</td><td>Periksa jendela waktu di <b>Shift</b> dan kalender di <b>Hari Libur</b>. Bila memang salah catat, perbaiki lewat <b>Operasional &rarr; Koreksi Admin</b>.</td></tr>
+  <tr><td>Laporan driver belum muncul.</td><td>Ponsel driver mungkin belum dapat sinyal. Laporan terkirim otomatis begitu sinyal ada.</td></tr>
+  <tr><td>Driver tidak bisa mengambil foto.</td><td>Nyalakan lokasi (GPS) di ponsel dan tunggu sampai lokasi didapat.</td></tr>
+  <tr><td>Data dari perangkat lain belum muncul.</td><td>Pastikan kedua perangkat terhubung ke jaringan, lalu cek status di <b>Pengaturan &rarr; Data &amp; Sinkronisasi</b>.</td></tr>
+  <tr><td>Lupa password Superadmin.</td><td>Pakai salah satu kode pemulihan cetak di layar <b>Lupa Password</b>.</td></tr>
+  <tr><td>Stok inventaris tidak sesuai.</td><td>Lakukan <b>Opname</b>. Selisihnya dicatat otomatis sebagai mutasi.</td></tr>
+  <tr><td>Jurnal keuangan salah.</td><td>Buat jurnal pembalik, lalu catat ulang jurnal yang benar.</td></tr>
+  <tr><td>Aplikasi meminta aktivasi lisensi.</td><td>Hubungi Kemal Office Studio dengan kode perangkat dari <b>Pengaturan &rarr; Lisensi</b>.</td></tr>
+</table>
+</section>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Program - Manajemen Perusahaan</title>
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+<h1>Deskripsi Program Komputer</h1>
+
+<h2>1. Identitas program</h2>
+<table>
+  <tr><th style="width:35%">Butir</th><th>Keterangan</th></tr>
+  <tr><td>Nama program</td><td>Manajemen Perusahaan</td></tr>
+  <tr><td>Versi</td><td>1.0.0</td></tr>
+  <tr><td>Pencipta dan pemegang</td><td>Kemal Office Studio</td></tr>
+  <tr><td>Bentuk</td><td>Aplikasi Web, aplikasi Desktop (Windows, macOS, Linux), dan aplikasi Android</td></tr>
+  <tr><td>Bahasa pemrograman</td><td>TypeScript (antarmuka dan layanan Web), Rust (mesin aplikasi Desktop dan Android)</td></tr>
+  <tr><td>Kerangka kerja</td><td>Next.js dan React untuk antarmuka, Tauri untuk Desktop dan Android</td></tr>
+  <tr><td>Basis data</td><td>SQLite di perangkat, LibSQL (Turso Cloud atau server perusahaan sendiri) sebagai database bersama</td></tr>
+</table>
+
+<h2>2. Fungsi program</h2>
+<p>Manajemen Perusahaan mengelola administrasi karyawan dalam satu aplikasi: absensi lewat kartu QR dengan foto bukti dan pencocokan wajah, shift kerja dan hari libur, data kepegawaian (HRIS), cuti dan izin, penggajian dengan lembur, PPh 21, dan BPJS, kasbon, surat jalan dan laporan perjalanan driver, pembukuan, serta inventaris. Satu database dipakai bersama oleh semua perangkat, sehingga data yang dicatat di satu perangkat terlihat di perangkat lain.</p>
+
+<h2>3. Cara kerja</h2>
+<ul>
+  <li><b>Tetap jalan tanpa internet.</b> Aplikasi Desktop dan Android menyimpan data di database lokal perangkat. Saat jaringan putus, petugas tetap bisa memindai kartu dan driver tetap bisa melapor. Perubahan disimpan dalam antrean dan dikirim ke database bersama begitu jaringan kembali.</li>
+  <li><b>Sinkronisasi dua arah.</b> Perangkat mengirim perubahannya dan menarik perubahan dari perangkat lain. Data yang masih menunggu terkirim tidak pernah tertimpa oleh tarikan dari database bersama.</li>
+  <li><b>Waktu dari sistem.</b> Jam masuk dan pulang dicatat oleh mesin aplikasi, bukan oleh jam yang bisa diubah di layar, dengan zona waktu WIB.</li>
+  <li><b>Hak akses per peran.</b> Setiap akun punya peran (role) dengan daftar izin. Menu dan tombol yang tidak diizinkan tidak tampil, dan pemeriksaan yang sama dilakukan lagi di sisi server.</li>
+</ul>
+
+<h2>4. Modul program</h2>
+<table>
+  <tr><th style="width:20%">Kelompok</th><th style="width:24%">Modul</th><th>Fungsi</th></tr>
+  <tr><td rowspan="8">Absensi</td><td>Home</td><td>Halaman awal dengan pintasan ke pekerjaan harian.</td></tr>
+  <tr><td>QR Scanner</td><td>Memindai kartu QR untuk absensi, dengan foto bukti dan pencocokan wajah bila dinyalakan.</td></tr>
+  <tr><td>Dashboard</td><td>Rekap kehadiran per tanggal atau rentang, peringkat terajin, dan ekspor Excel.</td></tr>
+  <tr><td>Riwayat</td><td>Log scan terminal dan rekap absensi harian.</td></tr>
+  <tr><td>Audit Absensi</td><td>Karyawan yang belum absen padahal jamnya sudah lewat, sesi tanpa scan pulang, dan scan yang perlu diverifikasi.</td></tr>
+  <tr><td>Foto Absensi</td><td>Foto yang diambil terminal saat scan, beserta alamat IP dan operatornya.</td></tr>
+  <tr><td>Pendaftaran Wajah</td><td>Data wajah karyawan untuk dicocokkan saat scan.</td></tr>
+  <tr><td>Operasional</td><td>Koreksi absensi oleh admin, penugasan karyawan pengganti, dan impor absensi manual.</td></tr>
+  <tr><td rowspan="8">SDM</td><td>Karyawan</td><td>Data karyawan, divisi, jabatan, shift, status aktif, dan token QR.</td></tr>
+  <tr><td>HRIS</td><td>Struktur organisasi, data pribadi dan keuangan karyawan, kontrak, dokumen, kinerja, karyawan keluar, rekrutmen, dan pelatihan.</td></tr>
+  <tr><td>Cuti &amp; Izin</td><td>Pengajuan cuti, izin, dan sakit beserta persetujuannya.</td></tr>
+  <tr><td>ID Card</td><td>Desain template kartu QR ukuran CR80 dan cetak massal di kertas A4.</td></tr>
+  <tr><td>Shift</td><td>Jam masuk, jam pulang, toleransi, istirahat, dan shift malam.</td></tr>
+  <tr><td>Hari Libur</td><td>Kalender libur dan pengecualiannya.</td></tr>
+  <tr><td>Penggajian</td><td>Rate gaji per jam atau harian, komponen tunjangan dan potongan, lembur berjenjang, PPh 21, BPJS, persetujuan bertingkat, slip gaji, dan berkas transfer bank.</td></tr>
+  <tr><td>Kasbon</td><td>Pinjaman karyawan yang dicicil lewat potong gaji.</td></tr>
+  <tr><td rowspan="2">Perjalanan</td><td>Surat Jalan</td><td>Pembuatan dan cetak surat jalan, armada dan lokasi, pemantauan laporan driver, upah driver, dan unduh foto.</td></tr>
+  <tr><td>Lapor Perjalanan</td><td>Laporan driver per tahap perjalanan dengan foto dan lokasi GPS.</td></tr>
+  <tr><td rowspan="2">Keuangan &amp; Aset</td><td>Keuangan</td><td>Jurnal umum, buku besar, neraca saldo, laporan, tutup buku, dan bagan akun.</td></tr>
+  <tr><td>Inventaris</td><td>Stok barang per tempat, mutasi, peminjaman, servis, kedaluwarsa, pengajuan, opname, dan kartu stok.</td></tr>
+  <tr><td rowspan="3">Sistem</td><td>Operator</td><td>Akun pengguna, peran, dan izin akses.</td></tr>
+  <tr><td>Riwayat Reset</td><td>Riwayat permintaan pemulihan password.</td></tr>
+  <tr><td>Pengaturan</td><td>Identitas perusahaan, keamanan akun, aturan absensi, notifikasi, data dan sinkronisasi, lisensi, dan transfer bank.</td></tr>
+</table>
+
+<h2>5. Keamanan</h2>
+<ul>
+  <li>Password disimpan dalam bentuk hash, tidak pernah sebagai teks asli.</li>
+  <li>Kredensial database di perangkat disimpan terenkripsi (AES-256-GCM, kunci turunan Argon2id) dan terikat ke perangkat itu.</li>
+  <li>Verifikasi dua langkah (TOTP) untuk akun yang menyalakannya.</li>
+  <li>Pemulihan password lewat email, persetujuan peninjau di aplikasi, atau kode pemulihan cetak.</li>
+  <li>Laporan driver memeriksa tanda kecurangan: lokasi palsu, jam HP yang diubah, dan perpindahan yang terlalu cepat.</li>
+  <li>Cadangan database bisa dienkripsi dengan frasa sandi.</li>
+</ul>
+
+<!--GAMBAR-->
+</body>
+</html>

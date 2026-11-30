@@ -3,7 +3,7 @@ name: rekomendasi-fitur
 description: >-
   Analisis kritis aplikasi atau satu modul, lalu 3-5 rekomendasi fitur berbasis bukti, diurutkan dari
   quick win. Pakai untuk "rekomendasi fitur", "apa yang kurang", "fitur apa berikutnya", "evaluasi UX
-  modul X", "analisa modul/aplikasi X". Bukan untuk bug (`debug-akar-masalah`), audit (`audit-perbaiki-sppg`), atau menulis
+  modul X", "analisa modul/aplikasi X". Bukan untuk bug (`debug-akar-masalah`), audit (`audit-lalu-perbaiki`), atau menulis
   spesifikasi (`susun-prd`).
 ---
 

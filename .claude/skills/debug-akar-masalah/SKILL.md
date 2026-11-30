@@ -3,7 +3,7 @@ name: debug-akar-masalah
 description: >-
   Cari akar masalah satu bug lalu perbaiki dengan diff minimal. Pakai untuk error, crash, log
   merah, "tidak jalan", "kenapa X begini", "analisa error/bug ini", data tidak tersimpan/tersinkron, hasil hitung salah.
-  Bukan untuk audit mendalam (`audit-perbaiki-sppg`), fitur baru (`sppg-fullstack`), atau konflik
+  Bukan untuk audit mendalam (`audit-lalu-perbaiki`), fitur baru (`sppg-fullstack`), atau konflik
   skema sync di lapangan (`resolve-sync-schema-mismatch`).
 ---
 

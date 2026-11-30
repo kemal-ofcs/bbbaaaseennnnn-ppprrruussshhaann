@@ -112,10 +112,12 @@ pub fn share_desktop_file(
 /// `src/lib/client/share.ts`.
 #[tauri::command]
 pub fn mobile_share_file(
+    state: State<'_, MobileState>,
     filename: String,
     base64_data: String,
     title: Option<String>,
 ) -> Result<Value, CommandError> {
+    super::commands::require_session(&state)?;
     share_desktop_file(&filename, &base64_data, title.as_deref())
 }
 
@@ -142,6 +144,12 @@ pub async fn mobile_export_database_to_device(
     passphrase: Option<String>,
 ) -> Result<Value, CommandError> {
     let operator = super::commands::require_permission(&state, "database_backup.export")?;
+    if !operator.is_superadmin {
+        return Err(CommandError::new(
+            "DESKTOP_ACCESS_DENIED",
+            "Hanya Superadmin yang dapat mengekspor cadangan database.",
+        ));
+    }
     let report = portability::export_database(&state, passphrase.as_deref())?;
 
     let saved = simpan_ke_perangkat(&app, &report.path, &report.file_name).await?;
@@ -182,10 +190,12 @@ pub async fn mobile_export_database_to_device(
 #[tauri::command]
 pub async fn mobile_save_file_to_device(
     app: tauri::AppHandle,
+    state: State<'_, MobileState>,
     filename: String,
     base64_data: String,
     mime_type: Option<String>,
 ) -> Result<Value, CommandError> {
+    super::commands::require_session(&state)?;
     let file_name = nama_berkas_aman(&filename);
     simpan_berkas(&app, &file_name, &base64_data, mime_type.as_deref()).await
 }

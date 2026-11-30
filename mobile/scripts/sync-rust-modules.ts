@@ -74,6 +74,11 @@ const filesToSync = [
   // — versi skema, integritas, dan penolakan database asing — tidak pernah
   // berbeda antara Desktop dan Mobile.
   "portability.rs",
+  // Audit keamanan P1b (T-18): laporan perangkat dan sakelar cabut wajib
+  // identik, karena keduanya menulis tabel cloud yang sama.
+  "perangkat.rs",
+  // Audit keamanan P5 (T-39): pembatalan oleh pencatatnya sendiri.
+  "pemisahan_tugas.rs",
   // Sumber kebenaran tunggal untuk timestamp absensi: penentuan tanggal kerja,
   // jendela scan pulang, deteksi shift fleksibel, dan cutoff Generate Alfa.
   // Berkas ini dulu dipelihara terpisah di kedua workspace tanpa alat apa pun

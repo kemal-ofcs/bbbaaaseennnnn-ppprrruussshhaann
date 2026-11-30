@@ -8,6 +8,7 @@ import { LicenseCard } from "@/components/license/LicenseCard";
 import { MailSettingsCard } from "@/components/MailSettingsCard";
 import { MobileAppShell } from "@/components/MobileAppShell";
 import { PasswordRecoveryCard } from "@/components/PasswordRecoveryCard";
+import { PerangkatTerdaftarCard } from "@/components/PerangkatTerdaftarCard";
 import { CompanyProfileCard } from "@/components/settings/CompanyProfileCard";
 import { ScannerSafetyCard } from "@/components/settings/ScannerSafetyCard";
 import { ThemeSettingsCard } from "@/components/ThemeSettingsCard";
@@ -986,6 +987,10 @@ export default function SettingsPage() {
 
         {user?.isSuperadmin ? (
           <DatabaseBackupCard provider={tursoProvider} />
+        ) : null}
+
+        {user?.isSuperadmin && tursoProvider !== "local_file" ? (
+          <PerangkatTerdaftarCard />
         ) : null}
 
         {/* Pusat Sinkronisasi Shortcut (izin sync.view) */}

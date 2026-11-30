@@ -91,6 +91,12 @@ export function susunLingkungan(isian, akar) {
       KOS_SITE_ADDRESS: alamat,
       KOS_SITE_HOST: tanpaPort(alamat),
       KOS_TLS: ambil("KOS_TLS") || "internal",
+      // HSTS hanya untuk sertifikat resmi (KOS_TLS berisi email). Pada
+      // `internal`, sertifikat yang berganti membuat browser yang sudah
+      // mengingat HSTS menolak membuka aplikasi tanpa pilihan melanjutkan.
+      KOS_HSTS: ambil("KOS_TLS").includes("@")
+        ? "header Strict-Transport-Security max-age=31536000"
+        : "",
       KOS_WEB_UPSTREAM: `127.0.0.1:${portAplikasi}`,
       // Sertifikat disimpan di dalam paket, bukan di profil pengguna Windows,
       // supaya ikut tercadangkan bersama folder `data/`.

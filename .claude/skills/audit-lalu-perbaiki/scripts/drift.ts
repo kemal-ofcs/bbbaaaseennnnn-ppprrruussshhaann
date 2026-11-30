@@ -1,5 +1,5 @@
 // Pastikan modul Rust salinan mobile identik dengan sumbernya di web-desktop.
-// Jalankan dari root repo: bun .claude/skills/audit-perbaiki-sppg/scripts/drift.ts
+// Jalankan dari root repo: bun .claude/skills/audit-lalu-perbaiki/scripts/drift.ts
 import { readFileSync } from "node:fs";
 
 const adapt = (c: string) =>

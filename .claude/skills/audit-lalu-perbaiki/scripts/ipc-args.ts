@@ -2,7 +2,7 @@
 // Tauri v2 mengharapkan camelCase; snake_case diam-diam menjadi None.
 // Regex-nya kasar: objek bersarang bisa muncul sebagai "extra" palsu. Buka
 // berkasnya sebelum menyimpulkan apa pun.
-// Jalankan dari root repo: bun .claude/skills/audit-perbaiki-sppg/scripts/ipc-args.ts
+// Jalankan dari root repo: bun .claude/skills/audit-lalu-perbaiki/scripts/ipc-args.ts
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 

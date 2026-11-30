@@ -18,7 +18,7 @@
 use serde_json::{json, Value};
 use tauri::State;
 
-use super::commands::require_permission;
+use super::commands::require_any_permission;
 use super::config::MobileState;
 use super::models::CommandError;
 
@@ -132,7 +132,8 @@ pub async fn mobile_location_is_mock(
     app: tauri::AppHandle,
     state: State<'_, MobileState>,
 ) -> Result<Value, CommandError> {
-    require_permission(&state, "trip.report")?;
+    // Laporan driver dan scanner absensi (T-03) sama-sama memakainya.
+    require_any_permission(&state, &["trip.report", "scanner.use"])?;
     #[cfg(target_os = "android")]
     let vonis = periksa_android(&app).await;
     #[cfg(not(target_os = "android"))]

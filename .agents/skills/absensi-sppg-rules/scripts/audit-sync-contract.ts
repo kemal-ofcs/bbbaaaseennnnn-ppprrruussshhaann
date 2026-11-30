@@ -276,6 +276,10 @@ const expectedCloudOnlyTables = [
   "sync_changelog",
   "sync_operation_receipt",
   "sync_pulse",
+  // Audit keamanan P1 (T-21): diisi trigger cloud, tidak pernah ke perangkat.
+  "jejak_mutasi",
+  // Audit keamanan P1b (T-18): daftar perangkat dan sakelar cabut.
+  "perangkat_terdaftar",
 ].sort();
 
 // Kolom DDL yang sengaja tidak didaftarkan pada SNAPSHOT_TABLES.columns.
