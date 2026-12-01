@@ -23,6 +23,11 @@ import {
 } from "@/lib/gateways/payroll";
 import { useCompanyName } from "@/lib/hooks/useCompanyName";
 import { useHydrated } from "@/lib/hooks/useHydrated";
+import {
+  getMonthRange,
+  getOperationalToday,
+  resolveActiveDatePreset,
+} from "@/lib/utils/date-presets";
 
 interface ComponentItem {
   id: string;
@@ -79,27 +84,14 @@ const IDR = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 0,
 });
 
+const PAYROLL_MONTH_PRESETS = ["thisMonth", "lastMonth"] as const;
+
 function getDefaultMonthRange() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const lastDay = new Date(year, now.getMonth() + 1, 0).getDate();
-  return {
-    start: `${year}-${month}-01`,
-    end: `${year}-${month}-${String(lastDay).padStart(2, "0")}`,
-  };
+  return getMonthRange(getOperationalToday(), 0);
 }
 
 function getLastMonthRange() {
-  const now = new Date();
-  const year = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
-  const monthIdx = now.getMonth() === 0 ? 12 : now.getMonth();
-  const month = String(monthIdx).padStart(2, "0");
-  const lastDay = new Date(year, monthIdx, 0).getDate();
-  return {
-    start: `${year}-${month}-01`,
-    end: `${year}-${month}-${String(lastDay).padStart(2, "0")}`,
-  };
+  return getMonthRange(getOperationalToday(), -1);
 }
 
 export default function MobilePayrollPortalPage() {
@@ -121,6 +113,12 @@ export default function MobilePayrollPortalPage() {
   const defaultRange = useMemo(() => getDefaultMonthRange(), []);
   const [periodStart, setPeriodStart] = useState<string>(defaultRange.start);
   const [periodEnd, setPeriodEnd] = useState<string>(defaultRange.end);
+  const activePeriodPreset = resolveActiveDatePreset(
+    PAYROLL_MONTH_PRESETS,
+    periodStart,
+    periodEnd,
+    getOperationalToday(),
+  );
 
   // Estimasi Live
   const [estimateDetail, setEstimateDetail] = useState<MobileSlipDetail | null>(
@@ -434,25 +432,35 @@ Status: Estimasi Real-Time ${companyName}`;
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    aria-pressed={activePeriodPreset === "thisMonth"}
                     onClick={() => {
                       triggerHaptic();
                       const range = getDefaultMonthRange();
                       setPeriodStart(range.start);
                       setPeriodEnd(range.end);
                     }}
-                    className="rounded-lg bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-sky-400 hover:bg-white/10"
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      activePeriodPreset === "thisMonth"
+                        ? "bg-sky-700 text-on-accent shadow-sm"
+                        : "bg-white/5 text-slate-300 hover:bg-white/10"
+                    }`}
                   >
                     Bulan Ini
                   </button>
                   <button
                     type="button"
+                    aria-pressed={activePeriodPreset === "lastMonth"}
                     onClick={() => {
                       triggerHaptic();
                       const range = getLastMonthRange();
                       setPeriodStart(range.start);
                       setPeriodEnd(range.end);
                     }}
-                    className="rounded-lg bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:bg-white/10"
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      activePeriodPreset === "lastMonth"
+                        ? "bg-sky-700 text-on-accent shadow-sm"
+                        : "bg-white/5 text-slate-300 hover:bg-white/10"
+                    }`}
                   >
                     Bulan Lalu
                   </button>
