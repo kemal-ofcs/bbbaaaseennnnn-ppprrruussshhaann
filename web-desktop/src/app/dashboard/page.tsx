@@ -737,6 +737,7 @@ export default function DashboardPage() {
               {filterMode === "single" ? (
                 <input
                   type="date"
+                  aria-label="Tanggal absensi"
                   value={startDate}
                   onChange={(e) => {
                     setStartDate(e.target.value);
@@ -749,6 +750,7 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-1.5 font-mono text-xs">
                   <input
                     type="date"
+                    aria-label="Tanggal mulai"
                     value={startDate}
                     onChange={(e) => {
                       setStartDate(e.target.value);
@@ -759,6 +761,7 @@ export default function DashboardPage() {
                   <span className="text-slate-400 text-xs font-sans">s/d</span>
                   <input
                     type="date"
+                    aria-label="Tanggal selesai"
                     value={endDate}
                     onChange={(e) => {
                       setEndDate(e.target.value);
@@ -799,6 +802,7 @@ export default function DashboardPage() {
               <div className="relative flex-1 min-w-[200px] max-w-md">
                 <input
                   type="text"
+                  aria-label="Cari karyawan, NIK, atau divisi"
                   placeholder="Cari nama karyawan, NIK, atau divisi..."
                   value={searchQuery}
                   onChange={(e) => {
@@ -837,6 +841,7 @@ export default function DashboardPage() {
               {/* Division Filter */}
               {availableDivisions.length > 0 ? (
                 <PilihCari
+                  aria-label="Filter divisi"
                   value={divisionFilter}
                   onChange={(e) => {
                     setDivisionFilter(e.target.value);
@@ -856,6 +861,7 @@ export default function DashboardPage() {
               {/* Status Filter (Daily only) */}
               {activeTab === "harian" ? (
                 <select
+                  aria-label="Filter status kehadiran"
                   value={statusFilter}
                   onChange={(e) => {
                     setStatusFilter(e.target.value);
@@ -877,6 +883,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2 text-xs text-slate-400 font-mono">
               <span>Baris:</span>
               <select
+                aria-label="Jumlah baris per halaman"
                 value={rowsPerPage}
                 onChange={(e) => {
                   setRowsPerPage(Number(e.target.value));

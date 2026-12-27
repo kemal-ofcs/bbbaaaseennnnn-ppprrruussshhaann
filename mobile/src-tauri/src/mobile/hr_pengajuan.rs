@@ -179,7 +179,9 @@ pub const BACKUP_TUKAR_SQL: &str = "SELECT id_backup FROM backup_karyawan WHERE 
 
 /// Tanggal hadir `(id_karyawan, tanggal)` dalam `?1`..`?2`: definisi
 /// `HARI_HADIR_SQL` (scan Hadir atau laporan perjalanan), sebagai daftar.
-pub const TANGGAL_HADIR_SQL: &str = "SELECT a.id_karyawan, a.tanggal FROM absensi_harian a WHERE a.tanggal >= ?1 AND a.tanggal <= ?2 AND a.status_kehadiran IN ('Hadir', 'PRESENT') UNION SELECT l.id_karyawan, date(l.waktu_perangkat, '+7 hours') FROM drv_laporan l WHERE l.id_karyawan IS NOT NULL AND l.waktu_perangkat >= datetime(?1, '-7 hours') AND l.waktu_perangkat < datetime(?2, '+17 hours');";
+pub const TANGGAL_HADIR_SQL: &str = r#"SELECT a.id_karyawan, a.tanggal FROM absensi_harian a WHERE a.tanggal >= ?1 AND a.tanggal <= ?2 AND a.status_kehadiran IN ('Hadir', 'PRESENT') UNION SELECT l.id_karyawan, date(l.waktu_perangkat, '+7 hours') FROM drv_laporan l WHERE l.id_karyawan IS NOT NULL AND l.waktu_perangkat >= datetime(?1, '-7 hours') AND l.waktu_perangkat < datetime(?2, '+17 hours')
+-- batas: pasangan unik (id_karyawan, tanggal) pada rentang ?1..?2
+;"#;
 
 /// Proses gaji `PAID` yang periodenya menyentuh `?1`..`?2`.
 pub const PERIODE_DIBAYAR_SQL: &str = "SELECT period_start, period_end FROM payroll_runs WHERE status = 'PAID' AND period_start <= ?2 AND period_end >= ?1 ORDER BY period_start LIMIT 1;";
@@ -197,7 +199,9 @@ pub const KLAIM_BERLAKU_SQL: &str = concat!(
 pub const UANG_BERLAKU_SQL: &str = "SELECT u.id_penyesuaian, u.id_karyawan, u.periode, COALESCE(u.nominal, 0), 'Cuti diuangkan periode ' || u.periode FROM hr_cuti_penyesuaian u WHERE u.jenis = 'Diuangkan' AND NOT EXISTS (SELECT 1 FROM hr_cuti_penyesuaian b WHERE b.jenis = 'Pembatalan' AND b.id_ref = u.id_penyesuaian) ORDER BY u.id_karyawan, u.periode, u.id_penyesuaian;";
 
 /// Klaim di `breakdown_snapshot.reimburse` proses gaji yang tidak ditolak.
-pub const GAJI_REIMBURSE_SQL: &str = "SELECT r.id, r.status, json_extract(k.value, '$.id_pengajuan'), CAST(json_extract(k.value, '$.nominal') AS INTEGER) FROM payroll_items i JOIN payroll_runs r ON r.id = i.payroll_run_id, json_each(i.breakdown_snapshot, '$.reimburse') k WHERE r.status <> 'REJECTED' ORDER BY r.id;";
+pub const GAJI_REIMBURSE_SQL: &str = r#"SELECT r.id, r.status, json_extract(k.value, '$.id_pengajuan'), CAST(json_extract(k.value, '$.nominal') AS INTEGER) FROM payroll_items i JOIN payroll_runs r ON r.id = i.payroll_run_id, json_each(i.breakdown_snapshot, '$.reimburse') k WHERE r.status <> 'REJECTED' ORDER BY r.id
+-- batas: klaim reimburse yang tercantum pada breakdown_snapshot payroll tidak ditolak
+;"#;
 
 // ── Pembantu isian ─────────────────────────────────────────────────────────
 
@@ -1916,7 +1920,9 @@ pub fn muat_bayar(conn: &Connection) -> Result<(Vec<BayarReimburse>, Vec<BarisRe
     let mut st = conn
         .prepare(
             "SELECT id_bayar, jenis, id_ref, id_karyawan, tanggal, total, keterangan, dicatat_oleh, created_at
-             FROM hr_reimburse_bayar ORDER BY tanggal, created_at, id_bayar;",
+             FROM hr_reimburse_bayar ORDER BY tanggal, created_at, id_bayar
+             -- sengaja-utuh: status lunas klaim dihitung dari seluruh pembayaran reimburse dan pembatalannya agar tidak terjadi pembayaran ganda
+             ;",
         )
         .map_err(internal)?;
     let bayar = st
@@ -1937,7 +1943,7 @@ pub fn muat_bayar(conn: &Connection) -> Result<(Vec<BayarReimburse>, Vec<BarisRe
         .collect::<Result<Vec<_>, _>>()
         .map_err(internal)?;
     let mut st = conn
-        .prepare("SELECT id_baris, id_bayar, sumber, id_klaim, nominal FROM hr_reimburse_bayar_baris ORDER BY id_bayar, id_baris;")
+        .prepare("SELECT id_baris, id_bayar, sumber, id_klaim, nominal FROM hr_reimburse_bayar_baris ORDER BY id_bayar, id_baris\n-- sengaja-utuh: status lunas klaim dihitung dari seluruh pembayaran reimburse dan pembatalannya agar tidak terjadi pembayaran ganda\n;")
         .map_err(internal)?;
     let baris = st
         .query_map([], |r| {
@@ -2197,7 +2203,9 @@ fn baca_keputusan(conn: &Connection, ids: &[&str]) -> Result<HashMap<String, Vec
             "SELECT id_pengajuan, id_keputusan, jenis, sidik, oleh, waktu_perangkat, diterima_cloud, alasan, nominal_disetujui
              FROM hr_pengajuan_keputusan
              WHERE id_pengajuan IN (SELECT value FROM json_each(?1))
-             ORDER BY id_pengajuan, id_keputusan;",
+             ORDER BY id_pengajuan, id_keputusan
+             -- batas: dibatasi daftar id_pengajuan induk yang sudah ber-LIMIT
+             ;",
         )
         .map_err(internal)?;
     let ids_json = serde_json::to_string(ids).map_err(internal)?;

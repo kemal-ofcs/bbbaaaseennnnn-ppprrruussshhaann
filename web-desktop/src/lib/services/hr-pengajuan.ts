@@ -383,10 +383,12 @@ export async function muatBayar(db: Pembaca): Promise<{
 }> {
   const b = await db.execute(
     `SELECT id_bayar, jenis, id_ref, id_karyawan, tanggal, total, keterangan, dicatat_oleh, created_at
-     FROM hr_reimburse_bayar ORDER BY tanggal, created_at, id_bayar;`,
+     FROM hr_reimburse_bayar ORDER BY tanggal, created_at, id_bayar
+     -- sengaja-utuh: status lunas klaim dihitung dari seluruh pembayaran reimburse dan pembatalannya agar tidak terjadi pembayaran ganda
+     ;`,
   );
   const r = await db.execute(
-    "SELECT id_baris, id_bayar, sumber, id_klaim, nominal FROM hr_reimburse_bayar_baris ORDER BY id_bayar, id_baris;",
+    "SELECT id_baris, id_bayar, sumber, id_klaim, nominal FROM hr_reimburse_bayar_baris ORDER BY id_bayar, id_baris\n-- sengaja-utuh: status lunas klaim dihitung dari seluruh pembayaran reimburse dan pembatalannya agar tidak terjadi pembayaran ganda\n;",
   );
   return {
     pembayaran: b.rows.map((x) => ({
@@ -610,7 +612,9 @@ async function bacaKeputusan(
     sql: `SELECT id_pengajuan, id_keputusan, jenis, sidik, oleh, waktu_perangkat, diterima_cloud, nominal_disetujui
           FROM hr_pengajuan_keputusan
           WHERE id_pengajuan IN (SELECT value FROM json_each(?1))
-          ORDER BY id_pengajuan, id_keputusan;`,
+          ORDER BY id_pengajuan, id_keputusan
+          -- batas: dibatasi daftar id_pengajuan induk yang sudah ber-LIMIT
+          ;`,
     args: [JSON.stringify(ids)],
   });
   for (const x of r.rows) {

@@ -2253,7 +2253,9 @@ const LAPORAN_KEHADIRAN_SQL: [(&str, &str); 4] = [
     WHERE m.status_aktif = 'Aktif'
       OR EXISTS (SELECT 1 FROM absensi_harian a WHERE a.id_karyawan = m.id_unik
         AND a.tanggal BETWEEN ?1 AND ?2)
-    ORDER BY m.nama;
+    ORDER BY m.nama
+    -- batas: daftar karyawan perusahaan, dibatasi jumlah personil di master_data
+    ;
 "#,
     ),
     (
@@ -2423,6 +2425,16 @@ pub fn dashboard_data(
     }
     if kind == "daily" {
         let (mulai, selesai) = rentang_tanggal()?;
+        let limit = filter
+            .get("limit")
+            .and_then(Value::as_i64)
+            .unwrap_or(2000)
+            .clamp(1, 2000);
+        let offset = filter
+            .get("offset")
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+            .max(0);
         return rows_as_json_dengan(
             &connection,
             &format!(
@@ -2459,7 +2471,7 @@ pub fn dashboard_data(
           )
           FROM absensi_harian a LEFT JOIN master_data m ON a.id_karyawan = m.id_unik
           LEFT JOIN tbl_shift s ON a.id_shift = s.id_shift WHERE a.tanggal BETWEEN ?1 AND ?2
-          AND (?3 = '' OR {kini_harian} = ?3) ORDER BY a.update_terakhir DESC, a.tanggal DESC, a.nama;
+          AND (?3 = '' OR {kini_harian} = ?3) ORDER BY a.update_terakhir DESC, a.tanggal DESC, a.nama LIMIT {limit} OFFSET {offset};
         "#
             ),
             params![mulai, selesai, text(filter, "divisi")],

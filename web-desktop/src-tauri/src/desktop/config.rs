@@ -89,7 +89,18 @@ impl DesktopState {
             .map_err(|_| "Folder data lokal aplikasi tidak dapat dibuat.")?;
         storage::initialize(&data_dir)?;
 
+        let mut root_store = rustls::RootCertStore::empty();
+        root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let tls_config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .map_err(|_| "Versi protokol TLS tidak valid.")?
+        .with_root_certificates(root_store)
+        .with_no_client_auth();
+
         let http = Client::builder()
+            .use_preconfigured_tls(tls_config)
             .connect_timeout(std::time::Duration::from_secs(15))
             .timeout(std::time::Duration::from_secs(DESKTOP_HTTP_TIMEOUT_SECONDS))
             .user_agent("App-Attendance-Desktop/0.1")

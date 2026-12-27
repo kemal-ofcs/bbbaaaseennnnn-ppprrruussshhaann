@@ -147,7 +147,7 @@ export const LEMBUR_HARIAN_SQL = `SELECT ah.id_karyawan, ah.tanggal, COALESCE(SU
 
 /** Cermin `TANGGAL_HADIR_SQL`: `(id_karyawan, tanggal)` hadir dalam `?1`..`?2`. */
 export const TANGGAL_HADIR_SQL =
-  "SELECT a.id_karyawan, a.tanggal FROM absensi_harian a WHERE a.tanggal >= ?1 AND a.tanggal <= ?2 AND a.status_kehadiran IN ('Hadir', 'PRESENT') UNION SELECT l.id_karyawan, date(l.waktu_perangkat, '+7 hours') FROM drv_laporan l WHERE l.id_karyawan IS NOT NULL AND l.waktu_perangkat >= datetime(?1, '-7 hours') AND l.waktu_perangkat < datetime(?2, '+17 hours');";
+  "SELECT a.id_karyawan, a.tanggal FROM absensi_harian a WHERE a.tanggal >= ?1 AND a.tanggal <= ?2 AND a.status_kehadiran IN ('Hadir', 'PRESENT') UNION SELECT l.id_karyawan, date(l.waktu_perangkat, '+7 hours') FROM drv_laporan l WHERE l.id_karyawan IS NOT NULL AND l.waktu_perangkat >= datetime(?1, '-7 hours') AND l.waktu_perangkat < datetime(?2, '+17 hours')\n-- batas: pasangan unik (id_karyawan, tanggal) pada rentang ?1..?2\n;";
 
 /** Cermin `PERIODE_DIBAYAR_SQL`: proses gaji `PAID` yang menyentuh `?1`..`?2`. */
 export const PERIODE_DIBAYAR_SQL =
@@ -162,7 +162,7 @@ export const UANG_BERLAKU_SQL =
 
 /** Cermin `GAJI_REIMBURSE_SQL`: klaim di proses gaji yang tidak ditolak. */
 export const GAJI_REIMBURSE_SQL =
-  "SELECT r.id, r.status, json_extract(k.value, '$.id_pengajuan'), CAST(json_extract(k.value, '$.nominal') AS INTEGER) FROM payroll_items i JOIN payroll_runs r ON r.id = i.payroll_run_id, json_each(i.breakdown_snapshot, '$.reimburse') k WHERE r.status <> 'REJECTED' ORDER BY r.id;";
+  "SELECT r.id, r.status, json_extract(k.value, '$.id_pengajuan'), CAST(json_extract(k.value, '$.nominal') AS INTEGER) FROM payroll_items i JOIN payroll_runs r ON r.id = i.payroll_run_id, json_each(i.breakdown_snapshot, '$.reimburse') k WHERE r.status <> 'REJECTED' ORDER BY r.id\n-- batas: klaim reimburse yang tercantum pada breakdown_snapshot payroll tidak ditolak\n;";
 
 // ── Pembantu ───────────────────────────────────────────────────────────────
 

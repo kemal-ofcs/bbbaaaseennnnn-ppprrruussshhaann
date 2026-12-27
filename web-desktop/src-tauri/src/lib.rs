@@ -3,6 +3,7 @@ mod desktop;
 use tauri::Manager;
 
 pub fn run_with_context(context: tauri::Context<tauri::Wry>) {
+    let _ = rustls::crypto::ring::default_provider().install_default();
     tauri::Builder::default()
         .setup(|app| {
             if cfg!(debug_assertions) {

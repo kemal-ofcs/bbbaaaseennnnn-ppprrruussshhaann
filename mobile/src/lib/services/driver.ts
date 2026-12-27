@@ -697,13 +697,17 @@ async function bacaBayar(
 ): Promise<{ pembayaran: Pembayaran[]; baris: BarisBayar[] }> {
   const [baris, pembayaran] = await Promise.all([
     client.execute({
-      sql: `SELECT id_bayar, id_perjalanan, upah FROM drv_upah_bayar_baris WHERE ${dalam};`,
+      sql: `SELECT id_bayar, id_perjalanan, upah FROM drv_upah_bayar_baris WHERE ${dalam}
+            -- batas: rincian dibatasi pada surat jalan hasil saringan atau LIMIT induk
+            ;`,
       args,
     }),
     client.execute({
       sql: `SELECT id_bayar, jenis, id_ref, id_karyawan FROM drv_upah_bayar
             WHERE id_bayar IN (SELECT id_bayar FROM drv_upah_bayar_baris WHERE ${dalam})
-               OR id_ref IN (SELECT id_bayar FROM drv_upah_bayar_baris WHERE ${dalam});`,
+               OR id_ref IN (SELECT id_bayar FROM drv_upah_bayar_baris WHERE ${dalam})
+            -- batas: rincian dibatasi pada surat jalan hasil saringan atau LIMIT induk
+            ;`,
       args,
     }),
   ]);
@@ -770,13 +774,17 @@ async function kumpulkanPerjalanan(
       args,
     }),
     client.execute({
-      sql: `SELECT id_perjalanan, id_muatan, qty FROM drv_muatan WHERE ${dalam};`,
+      sql: `SELECT id_perjalanan, id_muatan, qty FROM drv_muatan WHERE ${dalam}
+            -- batas: rincian dibatasi pada surat jalan hasil saringan atau LIMIT induk
+            ;`,
       args,
     }),
     client.execute({
       sql: `SELECT l.id_perjalanan, m.id_laporan, m.id_muatan, m.qty
             FROM drv_laporan_muatan m JOIN drv_laporan l ON l.id_laporan = m.id_laporan
-            WHERE l.${dalam};`,
+            WHERE l.${dalam}
+            -- batas: rincian dibatasi pada surat jalan hasil saringan atau LIMIT induk
+            ;`,
       args,
     }),
     client.execute("SELECT id_lokasi, lat, lng, radius_m FROM drv_lokasi;"),
@@ -1056,7 +1064,9 @@ export async function daftarBayarUpah(
             JOIN drv_upah_bayar b ON b.id_bayar = r.id_bayar
             LEFT JOIN drv_perjalanan p ON p.id_perjalanan = r.id_perjalanan
             WHERE b.jenis = 'Bayar' AND b.tanggal BETWEEN ?1 AND ?2
-            ORDER BY p.tanggal, p.nomor;`,
+            ORDER BY p.tanggal, p.nomor
+            -- batas: rincian baris pembayaran dalam rentang tanggal terbatas dari daftar pembayaran ber-LIMIT
+            ;`,
       args,
     }),
   ]);

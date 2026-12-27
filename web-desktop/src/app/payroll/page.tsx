@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { VirtualPayrollTable } from "@/components/payroll/VirtualPayrollTable";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
@@ -45,6 +45,7 @@ const PAYROLL_PRESET_MAP: Record<
 };
 
 export default function PayrollDashboardPage() {
+  const isSubmittingRef = useRef(false);
   const isHydrated = useHydrated();
   const router = useRouter();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
@@ -101,15 +102,17 @@ export default function PayrollDashboardPage() {
   }, [isHydrated, authLoading, isAuthenticated, user, loadData, router]);
 
   const handleCreateRun = async () => {
-    const lanjut = await konfirmasiData([
-      { label: "Tindakan", nilai: "Buat proses gaji baru" },
-      { label: "Periode mulai", nilai: tanggalTampil(periodStart) },
-      { label: "Periode akhir", nilai: tanggalTampil(periodEnd) },
-    ]);
-    if (!lanjut) return;
-    setCreating(true);
-    setFeedback(null);
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     try {
+      const lanjut = await konfirmasiData([
+        { label: "Tindakan", nilai: "Buat proses gaji baru" },
+        { label: "Periode mulai", nilai: tanggalTampil(periodStart) },
+        { label: "Periode akhir", nilai: tanggalTampil(periodEnd) },
+      ]);
+      if (!lanjut) return;
+      setCreating(true);
+      setFeedback(null);
       const idempotencyKey = `PR-RUN-${periodStart}-${periodEnd}-${Date.now()}`;
       const run = await createPayrollRun(
         idempotencyKey,
@@ -129,6 +132,7 @@ export default function PayrollDashboardPage() {
           err instanceof Error ? err.message : "Gagal membuat batch payroll.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setCreating(false);
     }
   };
@@ -225,6 +229,7 @@ export default function PayrollDashboardPage() {
             </span>
             <input
               type="date"
+              aria-label="Tanggal mulai periode rekap gaji"
               value={periodStart}
               onChange={(e) => {
                 setPeriodStart(e.target.value);
@@ -235,6 +240,7 @@ export default function PayrollDashboardPage() {
             <span className="text-slate-500 text-xs font-medium">s.d.</span>
             <input
               type="date"
+              aria-label="Tanggal selesai periode rekap gaji"
               value={periodEnd}
               onChange={(e) => {
                 setPeriodEnd(e.target.value);

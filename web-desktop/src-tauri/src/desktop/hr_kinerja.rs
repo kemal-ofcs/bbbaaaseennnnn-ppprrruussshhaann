@@ -1655,7 +1655,7 @@ fn peta_keputusan(conn: &Connection, ids: &[String]) -> Result<HashMap<String, V
     let mut peta: HashMap<String, Vec<KeputusanKinerja>> = HashMap::new();
     for k in kueri(
         conn,
-        "SELECT * FROM hr_kinerja_keputusan WHERE id_penilaian IN (SELECT value FROM json_each(?1)) ORDER BY id_keputusan;",
+        "SELECT * FROM hr_kinerja_keputusan WHERE id_penilaian IN (SELECT value FROM json_each(?1)) ORDER BY id_keputusan\n-- batas: dibatasi daftar id_penilaian induk dari satu periode atau satu karyawan\n;",
         params![json!(ids).to_string()],
     )? {
         let keputusan: KeputusanKinerja = serde_json::from_value(k.clone()).map_err(internal)?;
@@ -1668,7 +1668,7 @@ fn peta_nilai(conn: &Connection, ids: &[String]) -> Result<HashMap<String, Vec<B
     let mut peta: HashMap<String, Vec<BarisNilai>> = HashMap::new();
     for b in kueri(
         conn,
-        "SELECT * FROM hr_kinerja_nilai WHERE id_penilaian IN (SELECT value FROM json_each(?1)) ORDER BY id_penilaian, urutan, id_aspek;",
+        "SELECT * FROM hr_kinerja_nilai WHERE id_penilaian IN (SELECT value FROM json_each(?1)) ORDER BY id_penilaian, urutan, id_aspek\n-- batas: dibatasi daftar id_penilaian induk dari satu periode atau satu karyawan\n;",
         params![json!(ids).to_string()],
     )? {
         let baris: BarisNilai = serde_json::from_value(b.clone()).map_err(internal)?;
@@ -1941,7 +1941,7 @@ pub fn daftar(state: &DesktopState, operator: &OperatorUser, filter: &Value) -> 
         )?,
         None => kueri(
             &conn,
-            "SELECT * FROM hr_kinerja_penilaian WHERE periode_mulai <= ?2 AND periode_selesai >= ?1 ORDER BY periode_mulai, id_penilaian;",
+            "SELECT * FROM hr_kinerja_penilaian WHERE periode_mulai <= ?2 AND periode_selesai >= ?1 ORDER BY periode_mulai, id_penilaian\n-- batas: satu periode penilaian aktif, paling banyak satu penilaian aktif per karyawan\n;",
             params![mulai, selesai],
         )?,
     };

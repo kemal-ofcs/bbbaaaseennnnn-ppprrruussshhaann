@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import type { FormEvent, ReactNode } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
 import { Icon } from "@/components/ui/Icon";
@@ -104,6 +104,7 @@ function errorMessage(error: unknown) {
 }
 
 export default function MasterOperatorPage() {
+  const isSubmittingRef = useRef(false);
   const isHydrated = useHydrated();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>("operators");
@@ -221,38 +222,40 @@ export default function MasterOperatorPage() {
 
   const submitOperator = async (event: FormEvent) => {
     event.preventDefault();
+    if (isSubmittingRef.current) return;
     if (!user) return;
-    const lanjut = await konfirmasiData([
-      { label: "Kode", nilai: operatorDraft.kodeOperator },
-      { label: "Nama", nilai: operatorDraft.name },
-      { label: "Username", nilai: operatorDraft.username },
-      { label: "Email", nilai: operatorDraft.email },
-      { label: "No. HP", nilai: operatorDraft.noHp },
-      {
-        label: "Role",
-        nilai: roles.find((role) => role.id === operatorDraft.roleId)?.name,
-      },
-      { label: "Status", nilai: operatorDraft.status },
-      {
-        label: "Personil",
-        nilai: operatorDraft.idKaryawan
-          ? (personil.find((item) => item.id === operatorDraft.idKaryawan)
-              ?.label ?? operatorDraft.idKaryawan)
-          : "Tidak ditautkan",
-      },
-      {
-        label: "Password",
-        nilai: operatorDraft.password
-          ? editingOperator
-            ? "Diubah"
-            : "Diisi"
-          : null,
-      },
-    ]);
-    if (!lanjut) return;
-    setSaving(true);
-    setFeedback(null);
+    isSubmittingRef.current = true;
     try {
+      const lanjut = await konfirmasiData([
+        { label: "Kode", nilai: operatorDraft.kodeOperator },
+        { label: "Nama", nilai: operatorDraft.name },
+        { label: "Username", nilai: operatorDraft.username },
+        { label: "Email", nilai: operatorDraft.email },
+        { label: "No. HP", nilai: operatorDraft.noHp },
+        {
+          label: "Role",
+          nilai: roles.find((role) => role.id === operatorDraft.roleId)?.name,
+        },
+        { label: "Status", nilai: operatorDraft.status },
+        {
+          label: "Personil",
+          nilai: operatorDraft.idKaryawan
+            ? (personil.find((item) => item.id === operatorDraft.idKaryawan)
+                ?.label ?? operatorDraft.idKaryawan)
+            : "Tidak ditautkan",
+        },
+        {
+          label: "Password",
+          nilai: operatorDraft.password
+            ? editingOperator
+              ? "Diubah"
+              : "Diisi"
+            : null,
+        },
+      ]);
+      if (!lanjut) return;
+      setSaving(true);
+      setFeedback(null);
       if (editingOperator) {
         await updateMasterOperator(user.id, editingOperator.id, operatorDraft);
       } else {
@@ -269,6 +272,7 @@ export default function MasterOperatorPage() {
     } catch (error) {
       setFeedback({ tone: "error", message: errorMessage(error) });
     } finally {
+      isSubmittingRef.current = false;
       setSaving(false);
     }
   };
@@ -321,17 +325,19 @@ export default function MasterOperatorPage() {
 
   const submitRole = async (event: FormEvent) => {
     event.preventDefault();
+    if (isSubmittingRef.current) return;
     if (!user) return;
-    const lanjut = await konfirmasiData([
-      { label: "Nama role", nilai: roleDraft.name },
-      { label: "Deskripsi", nilai: roleDraft.description },
-      { label: "Status", nilai: roleDraft.status },
-      { label: "Jumlah izin", nilai: `${selectedPermissions.size} izin` },
-    ]);
-    if (!lanjut) return;
-    setSaving(true);
-    setFeedback(null);
+    isSubmittingRef.current = true;
     try {
+      const lanjut = await konfirmasiData([
+        { label: "Nama role", nilai: roleDraft.name },
+        { label: "Deskripsi", nilai: roleDraft.description },
+        { label: "Status", nilai: roleDraft.status },
+        { label: "Jumlah izin", nilai: `${selectedPermissions.size} izin` },
+      ]);
+      if (!lanjut) return;
+      setSaving(true);
+      setFeedback(null);
       if (editingRole) {
         await updateRole(user.id, editingRole.id, roleDraft, {
           isSuperadmin: editingRole.isSuperadmin,
@@ -356,12 +362,15 @@ export default function MasterOperatorPage() {
     } catch (error) {
       setFeedback({ tone: "error", message: errorMessage(error) });
     } finally {
+      isSubmittingRef.current = false;
       setSaving(false);
     }
   };
 
   const confirmDelete = async () => {
+    if (isSubmittingRef.current) return;
     if (!user || !deleteTarget) return;
+    isSubmittingRef.current = true;
     setSaving(true);
     setFeedback(null);
     try {
@@ -377,6 +386,7 @@ export default function MasterOperatorPage() {
       setDeleteTarget(null);
       setFeedback({ tone: "error", message: errorMessage(error) });
     } finally {
+      isSubmittingRef.current = false;
       setSaving(false);
     }
   };

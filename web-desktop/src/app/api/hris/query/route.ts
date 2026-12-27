@@ -14,6 +14,7 @@ import {
   readJsonBody,
   toApiErrorResponse,
 } from "@/lib/server/http/api-response";
+import { assertSameOriginMutation } from "@/lib/server/http/request-security";
 import {
   berkas,
   dokumen,
@@ -44,6 +45,7 @@ const bodySchema = z
 
 export async function POST(request: NextRequest) {
   try {
+    assertSameOriginMutation(request);
     const parsed = bodySchema.safeParse(await readJsonBody(request));
     if (!parsed.success) {
       return noStoreJson(

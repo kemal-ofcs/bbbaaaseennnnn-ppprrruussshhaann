@@ -1434,7 +1434,9 @@ pub fn sidik_foto(data_base64: &str) -> Option<String> {
 pub const PELAPOR_PERJALANAN_SQL: &str = "SELECT DISTINCT id_karyawan FROM drv_laporan
      WHERE id_karyawan IS NOT NULL
        AND waktu_perangkat >= datetime(?1, '-7 hours')
-       AND waktu_perangkat < datetime(?1, '+17 hours');";
+       AND waktu_perangkat < datetime(?1, '+17 hours')
+     -- batas: DISTINCT id_karyawan pada satu tanggal WIB, paling banyak jumlah driver aktif
+     ;";
 
 /// Cermin `HARI_HADIR_SQL`: jumlah tanggal unik berstatus hadir ATAU berlaporan
 /// perjalanan dalam periode `?1`..`?2`, untuk baris `md` (master_data).
@@ -2399,7 +2401,7 @@ fn baca_bayar(
 ) -> Result<(Vec<Value>, Vec<Value>), CommandError> {
     let baris = kueri_json(
         c,
-        &format!("SELECT id_bayar, id_perjalanan, upah FROM drv_upah_bayar_baris WHERE {dalam};"),
+        &format!("SELECT id_bayar, id_perjalanan, upah FROM drv_upah_bayar_baris WHERE {dalam}\n-- batas: rincian dibatasi pada surat jalan hasil saringan atau LIMIT induk\n;"),
         args,
     )?;
     let pembayaran = kueri_json(
@@ -2407,7 +2409,9 @@ fn baca_bayar(
         &format!(
             "SELECT id_bayar, jenis, id_ref, id_karyawan FROM drv_upah_bayar
              WHERE id_bayar IN (SELECT id_bayar FROM drv_upah_bayar_baris WHERE {dalam})
-                OR id_ref IN (SELECT id_bayar FROM drv_upah_bayar_baris WHERE {dalam});"
+                OR id_ref IN (SELECT id_bayar FROM drv_upah_bayar_baris WHERE {dalam})
+             -- batas: rincian dibatasi pada surat jalan hasil saringan atau LIMIT induk
+             ;"
         ),
         args,
     )?;
@@ -2464,7 +2468,7 @@ fn kumpulkan(
     let mut rencana: HashMap<String, Vec<(String, i64)>> = HashMap::new();
     for row in kueri_json(
         c,
-        &format!("SELECT id_perjalanan, id_muatan, qty FROM drv_muatan WHERE {dalam};"),
+        &format!("SELECT id_perjalanan, id_muatan, qty FROM drv_muatan WHERE {dalam}\n-- batas: rincian dibatasi pada surat jalan hasil saringan atau LIMIT induk\n;"),
         args,
     )? {
         rencana
@@ -2481,7 +2485,9 @@ fn kumpulkan(
         &format!(
             "SELECT l.id_perjalanan, m.id_laporan, m.id_muatan, m.qty
              FROM drv_laporan_muatan m JOIN drv_laporan l ON l.id_laporan = m.id_laporan
-             WHERE l.{dalam};"
+             WHERE l.{dalam}
+             -- batas: rincian dibatasi pada surat jalan hasil saringan atau LIMIT induk
+             ;"
         ),
         args,
     )? {
@@ -2756,7 +2762,9 @@ pub fn daftar_bayar_upah(state: &DesktopState, dari: &str, sampai: &str) -> Resu
          JOIN drv_upah_bayar b ON b.id_bayar = r.id_bayar
          LEFT JOIN drv_perjalanan p ON p.id_perjalanan = r.id_perjalanan
          WHERE b.jenis = 'Bayar' AND b.tanggal BETWEEN ?1 AND ?2
-         ORDER BY p.tanggal, p.nomor;",
+         ORDER BY p.tanggal, p.nomor
+         -- batas: rincian baris pembayaran dalam rentang tanggal terbatas dari daftar pembayaran ber-LIMIT
+         ;",
         &[&dari, &sampai],
     )?;
     for item in &mut items {

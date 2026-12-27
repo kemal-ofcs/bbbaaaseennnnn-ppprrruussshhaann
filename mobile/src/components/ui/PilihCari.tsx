@@ -14,9 +14,9 @@ import {
 import { createPortal } from "react-dom";
 
 /**
- * Pengganti `<select>` untuk daftar yang bisa panjang: satu kotak cari terpadu
+ * Pengganti dropdown bawaan untuk daftar yang bisa panjang: satu kotak cari terpadu
  * dengan panah daftar di tepi kanan, serta panel pilihan yang dibatasi tingginya
- * dan bisa digulir. Props dan anak `<option>`-nya sama dengan `<select>`, jadi
+ * dan bisa digulir. Props dan anak `option`-nya sama dengan dropdown bawaan, jadi
  * pemanggil cukup mengganti nama tag. Dipakai Web/Desktop dan Mobile (`filesToCopy`).
  *
  * Daftarnya dirender lewat portal: panel Modal memakai `overflow-hidden` dan

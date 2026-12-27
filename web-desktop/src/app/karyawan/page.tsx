@@ -566,6 +566,8 @@ export default function KaryawanPage() {
   };
 
   const handleImport = async (file: File) => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setBulkWorking(true);
     try {
       const drafts = await readEmployeeWorkbook(file);
@@ -579,6 +581,7 @@ export default function KaryawanPage() {
         cause instanceof Error ? cause.message : "Import Excel gagal.",
       );
     } finally {
+      isSubmittingRef.current = false;
       setBulkWorking(false);
       if (importInputRef.current) importInputRef.current.value = "";
     }
@@ -717,6 +720,7 @@ export default function KaryawanPage() {
               <input
                 ref={importInputRef}
                 type="file"
+                aria-label="Pilih berkas Excel impor karyawan"
                 accept=".xlsx"
                 className="hidden"
                 onChange={(event) => {
@@ -794,6 +798,7 @@ export default function KaryawanPage() {
         <div className="flex w-full gap-2 sm:max-w-md">
           <input
             type="text"
+            aria-label="Cari karyawan"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari ID, Kode, Nama, Divisi, Jabatan..."
@@ -810,6 +815,7 @@ export default function KaryawanPage() {
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <PilihCari
             id="karyawan-filter-divisi"
+            aria-label="Filter divisi"
             value={filterDivisi}
             onChange={(e) => setFilterDivisi(e.target.value)}
             className="min-h-10 w-44 rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-300 outline-none focus:border-sky-500"
@@ -825,6 +831,7 @@ export default function KaryawanPage() {
           {(org?.cabang ?? []).length > 0 ? (
             <PilihCari
               id="karyawan-filter-cabang"
+              aria-label="Filter cabang"
               value={filterCabang}
               onChange={(e) => setFilterCabang(e.target.value)}
               className="min-h-10 w-44 rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-300 outline-none focus:border-sky-500"
@@ -870,6 +877,7 @@ export default function KaryawanPage() {
 
           <select
             id="karyawan-filter-status"
+            aria-label="Saring berdasarkan status keaktifan"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             className="min-h-10 rounded-xl border border-slate-800 bg-slate-950 px-3 text-xs text-slate-300 outline-none focus:border-sky-500"

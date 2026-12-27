@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
 import { Icon } from "@/components/ui/Icon";
@@ -19,10 +19,13 @@ import {
   saveOvertimeRule,
 } from "@/lib/gateways/payroll";
 import { syncNow } from "@/lib/gateways/sync-status";
+import { useConfirmDialog } from "@/lib/hooks/useConfirmDialog";
 import { useHydrated } from "@/lib/hooks/useHydrated";
 
 export default function OvertimeRulesPage() {
   const isHydrated = useHydrated();
+  const isSubmittingRef = useRef(false);
+  const { konfirmasi, dialogKonfirmasi } = useConfirmDialog();
   const router = useRouter();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
@@ -82,7 +85,7 @@ export default function OvertimeRulesPage() {
     try {
       await syncNow();
     } catch {
-      // Ignore
+      // Sinkronisasi latar belakang gagal saat offline: tetap muat ulang data lokal.
     } finally {
       await loadRules();
       setIsSyncing(false);
@@ -118,7 +121,18 @@ export default function OvertimeRulesPage() {
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Hapus jenjang lembur "${name}"?`)) return;
+    if (isSubmittingRef.current) return;
+    if (
+      !(await konfirmasi({
+        title: "Hapus jenjang lembur?",
+        description: `Hapus jenjang lembur "${name}"?`,
+        confirmLabel: "Hapus",
+        tone: "danger",
+      }))
+    ) {
+      return;
+    }
+    isSubmittingRef.current = true;
     setSaving(true);
     setFeedback(null);
     try {
@@ -137,34 +151,39 @@ export default function OvertimeRulesPage() {
             : "Gagal menghapus jenjang lembur.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setSaving(false);
     }
   };
 
   const handleSaveModal = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
     if (!editingTier) return;
-    const lanjut = await konfirmasiData([
-      {
-        label: "Jenis",
-        nilai:
-          editingTier.rule_type === "HARI_LIBUR" ? "Hari libur" : "Hari kerja",
-      },
-      { label: "Urutan", nilai: String(editingTier.tier_order ?? 1) },
-      { label: "Jam mulai", nilai: String(editingTier.hour_start ?? 0) },
-      {
-        label: "Jam akhir",
-        nilai:
-          editingTier.hour_end == null
-            ? "Tanpa batas"
-            : String(editingTier.hour_end),
-      },
-      { label: "Pengali", nilai: String(editingTier.multiplier ?? 1) },
-    ]);
-    if (!lanjut) return;
-    setSaving(true);
-    setFeedback(null);
+    isSubmittingRef.current = true;
     try {
+      const lanjut = await konfirmasiData([
+        {
+          label: "Jenis",
+          nilai:
+            editingTier.rule_type === "HARI_LIBUR"
+              ? "Hari libur"
+              : "Hari kerja",
+        },
+        { label: "Urutan", nilai: String(editingTier.tier_order ?? 1) },
+        { label: "Jam mulai", nilai: String(editingTier.hour_start ?? 0) },
+        {
+          label: "Jam akhir",
+          nilai:
+            editingTier.hour_end == null
+              ? "Tanpa batas"
+              : String(editingTier.hour_end),
+        },
+        { label: "Pengali", nilai: String(editingTier.multiplier ?? 1) },
+      ]);
+      if (!lanjut) return;
+      setSaving(true);
+      setFeedback(null);
       await saveOvertimeRule(editingTier);
       setModalOpen(false);
       setEditingTier(null);
@@ -182,6 +201,7 @@ export default function OvertimeRulesPage() {
             : "Gagal menyimpan jenjang lembur.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setSaving(false);
     }
   };
@@ -568,6 +588,7 @@ export default function OvertimeRulesPage() {
             </form>
           </Modal>
         ) : null}
+        {dialogKonfirmasi}
       </div>
     </AppShell>
   );

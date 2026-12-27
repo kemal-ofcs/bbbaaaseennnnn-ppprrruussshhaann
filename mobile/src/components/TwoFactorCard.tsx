@@ -282,6 +282,7 @@ export function TwoFactorCard() {
             cadangan.
           </p>
           <input
+            aria-label="Kode autentikator atau kode cadangan"
             autoComplete="one-time-code"
             maxLength={16}
             value={code}

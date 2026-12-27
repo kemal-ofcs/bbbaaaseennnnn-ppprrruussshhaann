@@ -1,7 +1,7 @@
 "use client";
 
 import { redirect } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
 import { Icon } from "@/components/ui/Icon";
@@ -75,6 +75,7 @@ function formatSize(bytes: number) {
  * satu hanya ketika benar-benar dibuka.
  */
 export default function FotoAbsensiPage() {
+  const isSubmittingRef = useRef(false);
   const isHydrated = useHydrated();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
@@ -160,7 +161,9 @@ export default function FotoAbsensiPage() {
   };
 
   const confirmDelete = async () => {
+    if (isSubmittingRef.current) return;
     if (!deleteTarget) return;
+    isSubmittingRef.current = true;
     setBusy(true);
     try {
       await deleteAttendancePhotoEntry(deleteTarget.idFoto);
@@ -177,11 +180,14 @@ export default function FotoAbsensiPage() {
           error instanceof Error ? error.message : "Foto tidak dapat dihapus.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setBusy(false);
     }
   };
 
   const confirmPurge = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setBusy(true);
     try {
       const result = await purgeAttendancePhotoEntries(PURGE_DAYS);
@@ -201,6 +207,7 @@ export default function FotoAbsensiPage() {
           error instanceof Error ? error.message : "Pembersihan foto gagal.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setBusy(false);
     }
   };

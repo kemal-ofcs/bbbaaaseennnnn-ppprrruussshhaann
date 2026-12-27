@@ -145,7 +145,9 @@ function gagal(error: string): { ok: false; error: string } {
 export const PELAPOR_PERJALANAN_SQL = `SELECT DISTINCT id_karyawan FROM drv_laporan
      WHERE id_karyawan IS NOT NULL
        AND waktu_perangkat >= datetime(?1, '-7 hours')
-       AND waktu_perangkat < datetime(?1, '+17 hours');`;
+       AND waktu_perangkat < datetime(?1, '+17 hours')
+     -- batas: DISTINCT id_karyawan pada satu tanggal WIB, paling banyak jumlah driver aktif
+     ;`;
 
 /** Cermin `HARI_HADIR_SQL`: hari hadir gaji harian, periode `?1`..`?2`. */
 export const HARI_HADIR_SQL = `(SELECT COUNT(*) FROM (

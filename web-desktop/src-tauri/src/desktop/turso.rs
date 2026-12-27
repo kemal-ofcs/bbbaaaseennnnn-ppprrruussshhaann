@@ -742,12 +742,12 @@ const SNAPSHOT_SOURCES: &[SnapshotSource] = &[
     SnapshotSource {
         payload_key: "attendance",
         table: "absensi_harian",
-        sql: "SELECT * FROM absensi_harian;",
+        sql: "SELECT * FROM absensi_harian\n-- sengaja-utuh: rekap dan audit absensi setiap perangkat membutuhkan seluruh riwayat kehadiran agar perhitungan tidak timpang tanpa peringatan.\n;",
     },
     SnapshotSource {
         payload_key: "scanLogs",
         table: "log_scan",
-        sql: "SELECT * FROM log_scan ORDER BY timestamp_scan;",
+        sql: "SELECT * FROM log_scan ORDER BY timestamp_scan\n-- sengaja-utuh: snapshot sinkronisasi wajib lengkap agar riwayat pemindaian antar perangkat identik.\n;",
     },
     SnapshotSource {
         payload_key: "salaryConfigs",
@@ -782,7 +782,7 @@ const SNAPSHOT_SOURCES: &[SnapshotSource] = &[
     SnapshotSource {
         payload_key: "payrollItems",
         table: "payroll_items",
-        sql: "SELECT * FROM payroll_items ORDER BY created_at;",
+        sql: "SELECT * FROM payroll_items ORDER BY created_at\n-- sengaja-utuh: snapshot sinkronisasi wajib utuh agar rincian slip dan akumulasi pajak PPh 21 konsisten di semua perangkat.\n;",
     },
     SnapshotSource {
         payload_key: "payrollAuditLogs",
@@ -821,38 +821,38 @@ const SNAPSHOT_SOURCES: &[SnapshotSource] = &[
     SnapshotSource {
         payload_key: "inventoryRequests",
         table: "inventory_pengajuan",
-        sql: "SELECT * FROM inventory_pengajuan ORDER BY id_pengajuan;",
+        sql: "SELECT * FROM inventory_pengajuan ORDER BY id_pengajuan\n-- sengaja-utuh: snapshot sinkronisasi wajib utuh agar status persetujuan pembelian konsisten di semua perangkat.\n;",
     },
     SnapshotSource {
         payload_key: "inventoryRequestLines",
         table: "inventory_pengajuan_baris",
-        sql: "SELECT * FROM inventory_pengajuan_baris ORDER BY id_pengajuan, urutan;",
+        sql: "SELECT * FROM inventory_pengajuan_baris ORDER BY id_pengajuan, urutan\n-- sengaja-utuh: baris pengajuan yang terpotong membuat total nilai pengajuan salah di perangkat lain.\n;",
     },
     SnapshotSource {
         payload_key: "inventoryReceipts",
         table: "inventory_penerimaan",
-        sql: "SELECT * FROM inventory_penerimaan ORDER BY created_at, id_penerimaan;",
+        sql: "SELECT * FROM inventory_penerimaan ORDER BY created_at, id_penerimaan\n-- sengaja-utuh: snapshot penerimaan wajib utuh agar rekonsiliasi jumlah diterima terhadap pengajuan akurat.\n;",
     },
     // v31: pembelian cicilan.
     SnapshotSource {
         payload_key: "installments",
         table: "keu_cicilan",
-        sql: "SELECT * FROM keu_cicilan ORDER BY id_cicilan;",
+        sql: "SELECT * FROM keu_cicilan ORDER BY id_cicilan\n-- sengaja-utuh: snapshot kontrak cicilan wajib utuh agar sisa hutang supplier akurat di setiap perangkat.\n;",
     },
     SnapshotSource {
         payload_key: "installmentSchedules",
         table: "keu_cicilan_jadwal",
-        sql: "SELECT * FROM keu_cicilan_jadwal ORDER BY id_cicilan, ke;",
+        sql: "SELECT * FROM keu_cicilan_jadwal ORDER BY id_cicilan, ke\n-- sengaja-utuh: jadwal angsuran yang terpotong membuat perhitungan jatuh tempo dan denda salah.\n;",
     },
     SnapshotSource {
         payload_key: "installmentPayments",
         table: "keu_cicilan_bayar",
-        sql: "SELECT * FROM keu_cicilan_bayar ORDER BY created_at, id_bayar;",
+        sql: "SELECT * FROM keu_cicilan_bayar ORDER BY created_at, id_bayar\n-- sengaja-utuh: sisa cicilan diturunkan dari seluruh pembayaran; memotongnya menghasilkan saldo hutang palsu.\n;",
     },
     SnapshotSource {
         payload_key: "installmentPaymentCancels",
         table: "keu_cicilan_bayar_batal",
-        sql: "SELECT * FROM keu_cicilan_bayar_batal ORDER BY created_at, id_bayar;",
+        sql: "SELECT * FROM keu_cicilan_bayar_batal ORDER BY created_at, id_bayar\n-- sengaja-utuh: pembatalan pembayaran wajib utuh agar pembayaran yang dibatalkan tidak tetap dihitung lunas.\n;",
     },
     // ── v25: Kolom tambahan barang ──
     SnapshotSource {
@@ -922,12 +922,12 @@ const SNAPSHOT_SOURCES: &[SnapshotSource] = &[
     SnapshotSource {
         payload_key: "trips",
         table: "drv_perjalanan",
-        sql: "SELECT * FROM drv_perjalanan ORDER BY tanggal, id_perjalanan;",
+        sql: "SELECT * FROM drv_perjalanan ORDER BY tanggal, id_perjalanan\n-- sengaja-utuh: status surat jalan dan upah driver dihitung dari seluruh perjalanan yang disinkronkan.\n;",
     },
     SnapshotSource {
         payload_key: "tripCargo",
         table: "drv_muatan",
-        sql: "SELECT * FROM drv_muatan ORDER BY id_perjalanan, urutan;",
+        sql: "SELECT * FROM drv_muatan ORDER BY id_perjalanan, urutan\n-- sengaja-utuh: rincian rencana muatan wajib utuh agar perbandingan dengan realisasi pengiriman akurat.\n;",
     },
     SnapshotSource {
         payload_key: "tripReports",
@@ -937,17 +937,17 @@ const SNAPSHOT_SOURCES: &[SnapshotSource] = &[
     SnapshotSource {
         payload_key: "tripReportCargo",
         table: "drv_laporan_muatan",
-        sql: "SELECT * FROM drv_laporan_muatan ORDER BY id_laporan, id_baris;",
+        sql: "SELECT * FROM drv_laporan_muatan ORDER BY id_laporan, id_baris\n-- sengaja-utuh: rincian muatan laporan wajib utuh agar selisih muatan pengiriman akurat.\n;",
     },
     SnapshotSource {
         payload_key: "tripPayments",
         table: "drv_upah_bayar",
-        sql: "SELECT * FROM drv_upah_bayar ORDER BY tanggal, id_bayar;",
+        sql: "SELECT * FROM drv_upah_bayar ORDER BY tanggal, id_bayar\n-- sengaja-utuh: status lunas upah surat jalan dihitung dari seluruh pembayaran dan pembatalannya.\n;",
     },
     SnapshotSource {
         payload_key: "tripPaymentLines",
         table: "drv_upah_bayar_baris",
-        sql: "SELECT * FROM drv_upah_bayar_baris ORDER BY id_bayar, id_baris;",
+        sql: "SELECT * FROM drv_upah_bayar_baris ORDER BY id_bayar, id_baris\n-- sengaja-utuh: baris pembayaran upah yang terpotong berisiko menyebabkan pembayaran ganda surat jalan.\n;",
     },
     SnapshotSource {
         payload_key: "hrBranches",
@@ -982,12 +982,12 @@ const SNAPSHOT_SOURCES: &[SnapshotSource] = &[
     SnapshotSource {
         payload_key: "hrRequests",
         table: "hr_pengajuan",
-        sql: "SELECT * FROM hr_pengajuan ORDER BY tanggal_mulai, id_pengajuan;",
+        sql: "SELECT * FROM hr_pengajuan ORDER BY tanggal_mulai, id_pengajuan\n-- sengaja-utuh: saldo cuti, lembur, dan status reimbursement dihitung dari seluruh pengajuan yang berlaku.\n;",
     },
     SnapshotSource {
         payload_key: "hrRequestDecisions",
         table: "hr_pengajuan_keputusan",
-        sql: "SELECT * FROM hr_pengajuan_keputusan ORDER BY id_pengajuan, id_keputusan;",
+        sql: "SELECT * FROM hr_pengajuan_keputusan ORDER BY id_pengajuan, id_keputusan\n-- sengaja-utuh: keputusan yang terpotong mengubah status persetujuan atau pembatalan pengajuan.\n;",
     },
     SnapshotSource {
         payload_key: "hrLeaveAdjustments",
@@ -997,12 +997,12 @@ const SNAPSHOT_SOURCES: &[SnapshotSource] = &[
     SnapshotSource {
         payload_key: "hrReimbursePayments",
         table: "hr_reimburse_bayar",
-        sql: "SELECT * FROM hr_reimburse_bayar ORDER BY tanggal, id_bayar;",
+        sql: "SELECT * FROM hr_reimburse_bayar ORDER BY tanggal, id_bayar\n-- sengaja-utuh: status lunas reimburse dihitung dari seluruh pembayaran dan pembatalannya.\n;",
     },
     SnapshotSource {
         payload_key: "hrReimbursePaymentLines",
         table: "hr_reimburse_bayar_baris",
-        sql: "SELECT * FROM hr_reimburse_bayar_baris ORDER BY id_bayar, id_baris;",
+        sql: "SELECT * FROM hr_reimburse_bayar_baris ORDER BY id_bayar, id_baris\n-- sengaja-utuh: baris pembayaran reimburse yang terpotong berisiko menyebabkan pembayaran ganda.\n;",
     },
     SnapshotSource {
         payload_key: "hrPerformanceTemplates",
@@ -1022,17 +1022,17 @@ const SNAPSHOT_SOURCES: &[SnapshotSource] = &[
     SnapshotSource {
         payload_key: "hrPerformanceReviews",
         table: "hr_kinerja_penilaian",
-        sql: "SELECT * FROM hr_kinerja_penilaian ORDER BY periode_mulai, id_penilaian;",
+        sql: "SELECT * FROM hr_kinerja_penilaian ORDER BY periode_mulai, id_penilaian\n-- sengaja-utuh: snapshot penilaian kinerja wajib utuh agar riwayat dan koreksi lintas periode konsisten.\n;",
     },
     SnapshotSource {
         payload_key: "hrPerformanceScores",
         table: "hr_kinerja_nilai",
-        sql: "SELECT * FROM hr_kinerja_nilai ORDER BY id_penilaian, urutan, id_nilai;",
+        sql: "SELECT * FROM hr_kinerja_nilai ORDER BY id_penilaian, urutan, id_nilai\n-- sengaja-utuh: skor aspek yang terpotong mengubah nilai akhir penilaian kinerja.\n;",
     },
     SnapshotSource {
         payload_key: "hrPerformanceDecisions",
         table: "hr_kinerja_keputusan",
-        sql: "SELECT * FROM hr_kinerja_keputusan ORDER BY id_penilaian, id_keputusan;",
+        sql: "SELECT * FROM hr_kinerja_keputusan ORDER BY id_penilaian, id_keputusan\n-- sengaja-utuh: keputusan yang terpotong mengubah status final atau batal penilaian kinerja.\n;",
     },
 ];
 
@@ -5945,7 +5945,7 @@ impl TursoClient {
             let result = self
                 .query_one(
                     format!(
-                        "SELECT id_sesi, sumber, update_terakhir, COALESCE(jam_masuk, '') AS jam_masuk, COALESCE(jam_pulang, '') AS jam_pulang, COALESCE(status_kehadiran, '') AS status_kehadiran FROM absensi_harian WHERE id_sesi IN ({placeholders});"
+                        "SELECT id_sesi, sumber, update_terakhir, COALESCE(jam_masuk, '') AS jam_masuk, COALESCE(jam_pulang, '') AS jam_pulang, COALESCE(status_kehadiran, '') AS status_kehadiran FROM absensi_harian WHERE id_sesi IN ({placeholders})\n-- batas: dibatasi jumlah sesi pada satu batch outbox push\n;"
                     ),
                     guarded_sessions.iter().map(|id| json!(id)).collect(),
                 )
@@ -11201,13 +11201,6 @@ impl TursoClient {
                 "Permintaan ini sudah diproses oleh orang lain.",
             ));
         }
-
-        self.query_one(
-            "INSERT INTO role_permission_audit (actor_operator_id, action, detail, created_at) VALUES (?, 'password-reset-approve', ?, datetime('now'));",
-            vec![json!(actor_id), json!(request_id)],
-        )
-        .await
-        .ok();
 
         Ok(json!({
             "sukses": true,

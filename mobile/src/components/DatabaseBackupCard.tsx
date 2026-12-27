@@ -193,6 +193,7 @@ export function DatabaseBackupCard({
         <input
           ref={fileRef}
           type="file"
+          aria-label="Pilih berkas cadangan database"
           accept=".db,.sppgbak"
           className="block w-full text-[11px] text-slate-300 file:mr-3 file:min-h-9 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:text-[11px] file:font-bold file:text-slate-200"
         />

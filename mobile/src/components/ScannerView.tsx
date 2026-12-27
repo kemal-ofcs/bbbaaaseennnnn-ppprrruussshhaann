@@ -673,13 +673,21 @@ export function ScannerView() {
       {/* Penahanan scan untuk foto wajah + latar. Panel menutupi layar supaya
           jelas bahwa absensi BELUM terkirim sampai fotonya diambil. */}
       {pendingScan ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mobile-scanner-face-verify-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4"
+        >
           <div className="w-full max-w-sm space-y-3 rounded-3xl border border-white/10 bg-slate-900 p-4">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
                 QR terbaca — absensi ditahan
               </p>
-              <h2 className="mt-1 text-base font-black text-white">
+              <h2
+                id="mobile-scanner-face-verify-title"
+                className="mt-1 text-base font-black text-white"
+              >
                 Ambil foto wajah &amp; latar
               </h2>
               <p className="mt-1 text-[11px] leading-5 text-slate-400">
@@ -846,6 +854,7 @@ export function ScannerView() {
               )}
               {cameraDevices.length > 1 && (
                 <select
+                  aria-label="Pilih kamera pemindai"
                   value={selectedDeviceId}
                   onChange={(e) => {
                     setSelectedDeviceId(e.target.value);
@@ -938,6 +947,7 @@ export function ScannerView() {
         >
           <input
             type="text"
+            aria-label="Kode QR manual"
             value={manualInput}
             onChange={(e) => setManualInput(e.target.value)}
             placeholder="Ketik kode QR manual (ID|TOKEN)..."

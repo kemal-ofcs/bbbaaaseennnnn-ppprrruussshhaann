@@ -220,6 +220,7 @@ export function HrisWorkspace() {
               <input
                 id="hris-cari"
                 type="search"
+                aria-label="Cari karyawan HRIS"
                 value={cari}
                 onChange={(e) => setCari(e.target.value)}
                 placeholder="Cari nama, kode, divisi, jabatan..."

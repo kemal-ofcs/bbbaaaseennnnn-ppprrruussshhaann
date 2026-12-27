@@ -445,12 +445,16 @@ JOIN master_data m ON m.id_unik = p.id_karyawan AND m.status_aktif = 'Aktif'
 WHERE NOT EXISTS (SELECT 1 FROM hr_kinerja_keputusan b WHERE b.id_penilaian = p.id_penilaian AND b.jenis = 'Batal')
   AND EXISTS (SELECT 1 FROM hr_kinerja_keputusan a WHERE a.id_penilaian = p.id_penilaian AND a.jenis = 'Ajukan' AND a.sidik = p.sidik)
   AND NOT EXISTS (SELECT 1 FROM hr_kinerja_keputusan f WHERE f.id_penilaian = p.id_penilaian AND f.jenis = 'Final' AND f.sidik = p.sidik)
-ORDER BY p.id_penilaian;";
+ORDER BY p.id_penilaian
+-- batas: hanya penilaian aktif berstatus Menunggu Persetujuan yang belum final atau batal
+;";
 pub(crate) const SQL_HR_KINERJA_PERIODE: &str = "SELECT m.id_unik, m.tanggal_daftar, m.tanggal_selesai_aktif,
        json((SELECT json_group_array(json_object('sidik', p.sidik, 'keputusan', json((SELECT json_group_array(json_object('id_keputusan', k.id_keputusan, 'jenis', k.jenis, 'sidik', k.sidik, 'oleh', k.oleh, 'waktu_perangkat', k.waktu_perangkat, 'diterima_cloud', k.diterima_cloud)) FROM hr_kinerja_keputusan k WHERE k.id_penilaian = p.id_penilaian)))) FROM hr_kinerja_penilaian p WHERE p.id_karyawan = m.id_unik AND p.id_ref IS NULL AND p.periode_jenis = ? AND p.periode_mulai = ? AND NOT EXISTS (SELECT 1 FROM hr_kinerja_keputusan b WHERE b.id_penilaian = p.id_penilaian AND b.jenis = 'Batal'))) AS penilaian
 FROM master_data m
 WHERE m.status_aktif = 'Aktif'
-ORDER BY m.id_unik;";
+ORDER BY m.id_unik
+-- batas: satu baris per karyawan aktif untuk satu periode penilaian (?, ?)
+;";
 pub(crate) const SQL_HR_PELAMAR_BARU: &str = "SELECT l.judul, COUNT(*) AS jumlah
 FROM hr_pelamar p
 JOIN hr_lowongan l ON l.id_lowongan = p.id_lowongan

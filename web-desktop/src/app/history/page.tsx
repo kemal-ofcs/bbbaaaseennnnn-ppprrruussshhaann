@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
 import { Icon } from "@/components/ui/Icon";
 import { konfirmasiData } from "@/components/ui/KonfirmasiData";
+import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PilihCari } from "@/components/ui/PilihCari";
 import { TabBar } from "@/components/ui/TabBar";
@@ -853,6 +854,7 @@ export default function HistoryPage() {
             </span>
             <input
               type="date"
+              aria-label="Tanggal mulai"
               value={tanggalMulai}
               onChange={(e) => {
                 setTanggalMulai(e.target.value);
@@ -869,6 +871,7 @@ export default function HistoryPage() {
             </span>
             <input
               type="date"
+              aria-label="Tanggal selesai"
               value={tanggalSelesai}
               onChange={(e) => {
                 setTanggalSelesai(e.target.value);
@@ -886,6 +889,7 @@ export default function HistoryPage() {
             <div className="relative flex items-center">
               <input
                 type="text"
+                aria-label="Cari riwayat absensi"
                 placeholder="ID, Nama, Divisi, Ket..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -909,6 +913,7 @@ export default function HistoryPage() {
               Divisi
             </span>
             <PilihCari
+              aria-label="Filter divisi"
               value={selectedDivisi}
               onChange={(e) => {
                 setSelectedDivisi(e.target.value);
@@ -931,6 +936,7 @@ export default function HistoryPage() {
               Status
             </span>
             <PilihCari
+              aria-label="Filter status"
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
               className="min-h-10 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 text-slate-300 outline-none focus:border-sky-500"
@@ -975,6 +981,7 @@ export default function HistoryPage() {
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <select
+                  aria-label="Urutan data"
                   value={sortOption}
                   onChange={(e) =>
                     setSortOption(
@@ -1412,119 +1419,15 @@ export default function HistoryPage() {
 
       {/* Modal Edit Absensi Harian */}
       {editData ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-lg rounded-3xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-4">
-            <div className="border-b border-slate-800 pb-3 flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <span>✏️</span>
-                  <span>Edit Data Absensi</span>
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  {editData.nama} ({editData.id_karyawan}) ·{" "}
-                  {formatDisplayDate(editData.tanggal)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditData(null)}
-                className="text-slate-400 hover:text-white text-lg leading-none"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 text-xs font-mono">
-              <div>
-                <span className="text-slate-400 block mb-1 font-semibold">
-                  Jam Masuk (HH:mm)
-                </span>
-                <input
-                  aria-label="Jam Masuk"
-                  type="time"
-                  className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-white outline-none focus:border-sky-400"
-                  value={editData.jam_masuk}
-                  onChange={(e) =>
-                    setEditData({ ...editData, jam_masuk: e.target.value })
-                  }
-                />
-              </div>
-
-              <div>
-                <span className="text-slate-400 block mb-1 font-semibold">
-                  Jam Pulang (HH:mm)
-                </span>
-                <input
-                  aria-label="Jam Pulang"
-                  type="time"
-                  className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-white outline-none focus:border-sky-400"
-                  value={editData.jam_pulang}
-                  onChange={(e) =>
-                    setEditData({ ...editData, jam_pulang: e.target.value })
-                  }
-                />
-              </div>
-
-              <div>
-                <span className="text-slate-400 block mb-1 font-semibold">
-                  Status Kehadiran
-                </span>
-                <select
-                  aria-label="Status Kehadiran"
-                  className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-white outline-none focus:border-sky-400"
-                  value={editData.status_kehadiran}
-                  onChange={(e) =>
-                    setEditData({
-                      ...editData,
-                      status_kehadiran: e.target.value,
-                    })
-                  }
-                >
-                  <option value="Hadir">Hadir</option>
-                  <option value="Sakit">Sakit</option>
-                  <option value="Izin">Izin</option>
-                  <option value="Dispen">Dispen</option>
-                  <option value="Alfa">Alfa</option>
-                </select>
-              </div>
-
-              <div>
-                <span className="text-slate-400 block mb-1 font-semibold">
-                  Status Absen
-                </span>
-                <select
-                  aria-label="Status Absen"
-                  className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-white outline-none focus:border-sky-400"
-                  value={editData.status_absen}
-                  onChange={(e) =>
-                    setEditData({ ...editData, status_absen: e.target.value })
-                  }
-                >
-                  <option value="Lengkap">Lengkap</option>
-                  <option value="Belum Pulang">Belum Pulang</option>
-                  <option value="Tidak Hadir">Tidak Hadir</option>
-                  <option value="Perlu Verifikasi">Perlu Verifikasi</option>
-                </select>
-              </div>
-
-              <div className="col-span-2">
-                <span className="text-slate-400 block mb-1 font-semibold">
-                  Keterangan
-                </span>
-                <input
-                  aria-label="Keterangan"
-                  type="text"
-                  placeholder="Keterangan koreksi / edit..."
-                  className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-white outline-none focus:border-sky-400"
-                  value={editData.keterangan}
-                  onChange={(e) =>
-                    setEditData({ ...editData, keterangan: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <Modal
+          isOpen
+          onClose={() => setEditData(null)}
+          title="Edit Data Absensi"
+          titleId="history-edit-modal-title"
+          subtitle={`${editData.nama} (${editData.id_karyawan}) · ${formatDisplayDate(editData.tanggal)}`}
+          maxWidth="max-w-lg"
+          footer={
+            <div className="flex w-full items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={actionBusy}
@@ -1552,36 +1455,112 @@ export default function HistoryPage() {
                 )}
               </button>
             </div>
+          }
+        >
+          <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+            <div>
+              <span className="text-slate-400 block mb-1 font-semibold">
+                Jam Masuk (HH:mm)
+              </span>
+              <input
+                aria-label="Jam Masuk"
+                type="time"
+                className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-white outline-none focus:border-sky-400"
+                value={editData.jam_masuk}
+                onChange={(e) =>
+                  setEditData({ ...editData, jam_masuk: e.target.value })
+                }
+              />
+            </div>
+
+            <div>
+              <span className="text-slate-400 block mb-1 font-semibold">
+                Jam Pulang (HH:mm)
+              </span>
+              <input
+                aria-label="Jam Pulang"
+                type="time"
+                className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-white outline-none focus:border-sky-400"
+                value={editData.jam_pulang}
+                onChange={(e) =>
+                  setEditData({ ...editData, jam_pulang: e.target.value })
+                }
+              />
+            </div>
+
+            <div>
+              <span className="text-slate-400 block mb-1 font-semibold">
+                Status Kehadiran
+              </span>
+              <select
+                aria-label="Status Kehadiran"
+                className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-white outline-none focus:border-sky-400"
+                value={editData.status_kehadiran}
+                onChange={(e) =>
+                  setEditData({
+                    ...editData,
+                    status_kehadiran: e.target.value,
+                  })
+                }
+              >
+                <option value="Hadir">Hadir</option>
+                <option value="Sakit">Sakit</option>
+                <option value="Izin">Izin</option>
+                <option value="Dispen">Dispen</option>
+                <option value="Alfa">Alfa</option>
+              </select>
+            </div>
+
+            <div>
+              <span className="text-slate-400 block mb-1 font-semibold">
+                Status Absen
+              </span>
+              <select
+                aria-label="Status Absen"
+                className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-white outline-none focus:border-sky-400"
+                value={editData.status_absen}
+                onChange={(e) =>
+                  setEditData({ ...editData, status_absen: e.target.value })
+                }
+              >
+                <option value="Lengkap">Lengkap</option>
+                <option value="Belum Pulang">Belum Pulang</option>
+                <option value="Tidak Hadir">Tidak Hadir</option>
+                <option value="Perlu Verifikasi">Perlu Verifikasi</option>
+              </select>
+            </div>
+
+            <div className="col-span-2">
+              <span className="text-slate-400 block mb-1 font-semibold">
+                Keterangan
+              </span>
+              <input
+                aria-label="Keterangan"
+                type="text"
+                placeholder="Keterangan koreksi / edit..."
+                className="min-h-10 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-white outline-none focus:border-sky-400"
+                value={editData.keterangan}
+                onChange={(e) =>
+                  setEditData({ ...editData, keterangan: e.target.value })
+                }
+              />
+            </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {/* Modal Konfirmasi Hapus */}
       {deleteData ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md rounded-3xl border border-rose-800/60 bg-slate-900 p-6 shadow-2xl space-y-4">
-            <div className="border-b border-slate-800 pb-3 flex items-center gap-3 text-rose-400">
-              <div className="w-10 h-10 rounded-2xl bg-rose-950/80 border border-rose-800 flex items-center justify-center text-xl shrink-0">
-                ⚠️
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-white">
-                  Konfirmasi Hapus Data
-                </h3>
-                <p className="text-xs text-rose-300 mt-0.5 font-mono">
-                  {deleteData.title}
-                </p>
-              </div>
-            </div>
-
-            <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800 text-xs font-mono text-slate-300 space-y-1">
-              <p>{deleteData.subtitle}</p>
-              <p className="text-amber-400 text-[11px] pt-1">
-                Tindakan ini permanen dan akan mencatat jejak audit operator.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <Modal
+          isOpen
+          onClose={() => setDeleteData(null)}
+          title="Konfirmasi Hapus Data"
+          titleId="history-delete-modal-title"
+          subtitle={deleteData.title}
+          maxWidth="max-w-md"
+          className="border-rose-800/60"
+          footer={
+            <div className="flex w-full items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={actionBusy}
@@ -1609,8 +1588,26 @@ export default function HistoryPage() {
                 )}
               </button>
             </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 text-rose-400">
+              <div className="w-10 h-10 rounded-2xl bg-rose-950/80 border border-rose-800 flex items-center justify-center text-xl shrink-0">
+                ⚠️
+              </div>
+              <p className="text-xs text-rose-300 font-mono">
+                {deleteData.title}
+              </p>
+            </div>
+
+            <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800 text-xs font-mono text-slate-300 space-y-1">
+              <p>{deleteData.subtitle}</p>
+              <p className="text-amber-400 text-[11px] pt-1">
+                Tindakan ini permanen dan akan mencatat jejak audit operator.
+              </p>
+            </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </AppShell>
   );

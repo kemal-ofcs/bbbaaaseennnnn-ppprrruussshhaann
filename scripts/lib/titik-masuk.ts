@@ -1,7 +1,8 @@
 /**
- * Pemindai titik masuk bersama: command Tauri (Rust) dan route handler
- * (Next.js). Dipakai `audit-command-guard.ts` dan `audit-route-auth.ts`; satu
- * salinan supaya keduanya melihat hal yang sama.
+ * Pemindai titik masuk bersama: command Tauri (Rust), route handler (Next.js),
+ * dan pemetaan gateway. Dipakai `audit-command-guard.ts`, `audit-route-auth.ts`,
+ * dan `inventaris-keamanan.ts`; satu salinan supaya ketiganya melihat hal yang
+ * sama.
  *
  * Badan fungsi dicari dengan pencocokan kurung pada sumber yang sudah
  * DITOPENG: isi komentar dan literal diganti spasi dengan posisi dan baris
@@ -235,7 +236,26 @@ export interface CommandRust {
   publik: string | null;
   /** Izin yang diminta: literal string, atau ungkapan aslinya bila konstanta. */
   izin: string[];
+  /** `true` bila command atau helper penjaganya menolak seluruh non-Superadmin. */
+  khususSuperadmin: boolean;
   terdaftar: boolean;
+}
+
+/**
+ * Apakah badan fungsi Rust menolak SELURUH non-Superadmin (bukan sekadar
+ * memeriksa apakah targetnya Superadmin seperti reset 2FA).
+ */
+function rustKhususSuperadmin(badanTopeng: string): boolean {
+  if (
+    /\b(wajib_superadmin|tolak_bukan_superadmin|tolak_pemulihan_bukan_superadmin)\s*\(/.test(
+      badanTopeng,
+    )
+  ) {
+    return true;
+  }
+  return /\bif\s+!\s*[a-z_][a-z0-9_]*\.is_superadmin\s*\{\s*return\s+Err\s*\(/.test(
+    badanTopeng,
+  );
 }
 
 function izinRust(badanAsli: string): string[] {
@@ -299,6 +319,7 @@ export function kumpulkanCommandRust(rootRepo: string): CommandRust[] {
         const publik = memanggil(f.badanTopeng, PENANDA_PUBLIK_RUST)
           ? (f.badanAsli.match(/akses_publik\s*\(\s*"([^"]*)"/)?.[1] ?? "")
           : null;
+        const rantai = [f, ...fungsi.filter((h) => dipanggil.includes(h.nama))];
         hasil.push({
           crate,
           berkas: relatif(rootRepo, berkas),
@@ -307,13 +328,10 @@ export function kumpulkanCommandRust(rootRepo: string): CommandRust[] {
           penjaga: dipanggil,
           publik,
           // Izin yang diminta helper lokal (`izin_lapor`) ikut dicatat.
-          izin: [
-            ...new Set(
-              [f, ...fungsi.filter((h) => dipanggil.includes(h.nama))].flatMap(
-                (x) => izinRust(x.badanAsli),
-              ),
-            ),
-          ],
+          izin: [...new Set(rantai.flatMap((x) => izinRust(x.badanAsli)))],
+          khususSuperadmin: rantai.some((x) =>
+            rustKhususSuperadmin(x.badanTopeng),
+          ),
           terdaftar: terdaftar.has(f.nama),
         });
       }
@@ -341,6 +359,8 @@ export interface HandlerRoute {
   penjaga: string[];
   publik: string | null;
   izin: string[];
+  /** `true` bila handler atau helper lokalnya memanggil `requireWebPermission(..., true)`. */
+  khususSuperadmin: boolean;
   asal: boolean;
   batasLaju: boolean;
 }
@@ -353,13 +373,68 @@ interface FungsiTs {
   badanTopeng: string;
 }
 
+/**
+ * Lompati anotasi tipe kembalian `: ReturnType` sesudah `)` parameter sampai `{`
+ * pembuka badan fungsi. Tanpa ini, tipe objek sebaris seperti
+ * `Promise<{ id: string }>` menghentikan pencarian di `{` miliknya sehingga
+ * badan fungsi tidak pernah terbaca.
+ */
+function awalBadanFungsiTs(topeng: string, mulaiParamTutup: number): number {
+  let j = mulaiParamTutup;
+  while (j < topeng.length && /\s/.test(topeng[j] ?? "")) j++;
+  if (topeng[j] !== ":") {
+    while (j < topeng.length && topeng[j] !== "{" && topeng[j] !== ";") j++;
+    return j;
+  }
+  j++;
+  let sudut = 0;
+  let kurung = 0;
+  let kurawal = 0;
+  let siku = 0;
+  while (j < topeng.length) {
+    const c = topeng[j];
+    if (c === "<") sudut++;
+    else if (c === ">" && sudut > 0) sudut--;
+    else if (c === "(") kurung++;
+    else if (c === ")" && kurung > 0) kurung--;
+    else if (c === "[") siku++;
+    else if (c === "]" && siku > 0) siku--;
+    else if (c === "{") {
+      if (sudut === 0 && kurung === 0 && kurawal === 0 && siku === 0) {
+        const sebelum = topeng.slice(mulaiParamTutup, j).trimEnd();
+        const akhir = sebelum[sebelum.length - 1];
+        if (
+          akhir !== ":" &&
+          akhir !== "|" &&
+          akhir !== "&" &&
+          !sebelum.endsWith("=>")
+        ) {
+          return j;
+        }
+      }
+      kurawal++;
+    } else if (c === "}" && kurawal > 0) kurawal--;
+    else if (
+      c === ";" &&
+      sudut === 0 &&
+      kurung === 0 &&
+      kurawal === 0 &&
+      siku === 0
+    ) {
+      return j;
+    }
+    j++;
+  }
+  return j;
+}
+
 function fungsiTs(sumber: string, topeng: string): FungsiTs[] {
   const hasil: FungsiTs[] = [];
   const pola =
     /(export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*(?:<[^(]*>)?\s*\(/g;
   for (const m of topeng.matchAll(pola)) {
     const mulai = m.index ?? 0;
-    // Lewati daftar parameter dengan menghitung kurung biasa, baru cari `{`.
+    // Lewati daftar parameter dengan menghitung kurung biasa, lalu lewati return type.
     let j = mulai + m[0].length;
     let dalam = 1;
     while (j < topeng.length && dalam > 0) {
@@ -367,7 +442,7 @@ function fungsiTs(sumber: string, topeng: string): FungsiTs[] {
       else if (topeng[j] === ")") dalam--;
       j++;
     }
-    while (j < topeng.length && topeng[j] !== "{" && topeng[j] !== ";") j++;
+    j = awalBadanFungsiTs(topeng, j);
     if (topeng[j] !== "{") continue;
     const akhir = pasanganKurung(topeng, j);
     hasil.push({
@@ -379,6 +454,19 @@ function fungsiTs(sumber: string, topeng: string): FungsiTs[] {
     });
   }
   return hasil;
+}
+
+function tsKhususSuperadmin(badanAsli: string): boolean {
+  if (
+    /requireWebPermission\s*\(\s*\w+\s*,\s*(?:"[^"]*"|[\w.]+)\s*,\s*true\s*,?\s*\)/.test(
+      badanAsli,
+    )
+  ) {
+    return true;
+  }
+  return /\bif\s*\(\s*!\s*[a-zA-Z_$][\w$]*\.isSuperadmin\s*\)\s*\{\s*throw\s+new\s+AuthorizationError\s*\(/.test(
+    badanAsli,
+  );
 }
 
 function izinTs(badanAsli: string): string[] {
@@ -427,6 +515,10 @@ export function kumpulkanRoute(rootRepo: string): HandlerRoute[] {
         const dipanggil = [...penjaga].filter((p) =>
           memanggil(f.badanTopeng, p),
         );
+        const rantai = [
+          f,
+          ...fungsi.filter((h) => !h.ekspor && dipanggil.includes(h.nama)),
+        ];
         hasil.push({
           situs: nama,
           berkas: relatif(rootRepo, berkas),
@@ -436,16 +528,8 @@ export function kumpulkanRoute(rootRepo: string): HandlerRoute[] {
           penjaga: dipanggil,
           publik,
           // Izin yang diminta helper lokal (`prepare`) ikut dicatat.
-          izin: [
-            ...new Set(
-              [
-                f,
-                ...fungsi.filter(
-                  (h) => !h.ekspor && dipanggil.includes(h.nama),
-                ),
-              ].flatMap((x) => izinTs(x.badanAsli)),
-            ),
-          ],
+          izin: [...new Set(rantai.flatMap((x) => izinTs(x.badanAsli)))],
+          khususSuperadmin: rantai.some((x) => tsKhususSuperadmin(x.badanAsli)),
           asal: /\b(assert|is)SameOriginMutation\s*\(/.test(f.badanTopeng),
           batasLaju: /\b\w*(RateLimit|LoginAttempt|Percobaan)\w*\s*\(/.test(
             f.badanTopeng,
@@ -472,6 +556,63 @@ export function eksporTakTerbaca(rootRepo: string): string[] {
       if (/export\s*\{[^}]*\b(GET|POST|PUT|PATCH|DELETE)\b/.test(sumber)) {
         hasil.push(relatif(rootRepo, berkas));
       }
+    }
+  }
+  return hasil;
+}
+
+// Pemindai pasangan gateway.
+
+export interface PasanganGateway {
+  berkas: string;
+  fungsi: string;
+  command: string[];
+  /** `"<METODE> /api/..."`; segmen dinamis `${…}` terpotong di awal templatnya. */
+  route: string[];
+}
+
+/** Fungsi gateway → command Tauri dan route Web yang dipanggilnya. */
+export function kumpulkanGateway(rootRepo: string): PasanganGateway[] {
+  const hasil: PasanganGateway[] = [];
+  const akar = path.join(rootRepo, "web-desktop/src/lib/gateways");
+  for (const berkas of telusuri(
+    akar,
+    (n) => n.endsWith(".ts") && !n.endsWith(".test.ts"),
+  )) {
+    const sumber = fs.readFileSync(berkas, "utf8");
+    const topeng = topengTs(sumber);
+    for (const f of fungsiTs(sumber, topeng)) {
+      if (!f.ekspor) continue;
+      const command = [
+        ...f.badanAsli.matchAll(
+          /invoke(?:Desktop|Mobile)\s*(?:<[\s\S]*?>)?\s*\(\s*"([a-z_0-9]+)"/g,
+        ),
+      ].map((m) => m[1] ?? "");
+      const route = [
+        ...f.badanAsli.matchAll(
+          /requestWebApi\s*(?:<[\s\S]*?>)?\s*\(\s*["`](\/api\/[^"`$?]*)/g,
+        ),
+      ].map((m) => {
+        // Metode dari panggilan itu sendiri: argumen kedua
+        // `requestWebApi(path, "PUT", body)` atau kunci `method:`; tanpa
+        // keduanya = POST.
+        const sisa = f.badanAsli.slice((m.index ?? 0) + m[0].length);
+        const potong = sisa.split(/requestWebApi/)[0]?.slice(0, 600) ?? "";
+        const metode =
+          potong.match(
+            /^[^,)]*[`"']\s*,\s*["'](GET|POST|PUT|PATCH|DELETE)["']/,
+          )?.[1] ??
+          potong.match(/method:\s*["'](\w+)["']/)?.[1] ??
+          "POST";
+        return `${metode.toUpperCase()} ${(m[1] ?? "").replace(/\/$/, "")}`;
+      });
+      if (command.length === 0 && route.length === 0) continue;
+      hasil.push({
+        berkas: relatif(rootRepo, berkas),
+        fungsi: f.nama,
+        command: [...new Set(command)],
+        route: [...new Set(route)],
+      });
     }
   }
   return hasil;

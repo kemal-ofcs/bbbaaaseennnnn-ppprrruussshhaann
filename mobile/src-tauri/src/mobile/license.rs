@@ -1313,21 +1313,6 @@ pub async fn check_online(state: &MobileState) -> Result<LicenseOnlineCheckResul
     hasher.update(compact.as_bytes());
     let license_hash = hex::encode(hasher.finalize());
 
-    let client = match reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(5))
-        .build()
-    {
-        Ok(c) => c,
-        Err(_) => {
-            return Ok(LicenseOnlineCheckResult {
-                status: current_status,
-                synced: false,
-                updated_license: false,
-                message: "Gagal menyiapkan koneksi ke server lisensi.".into(),
-            })
-        }
-    };
-
     let state_label = match evaluation.state {
         LicenseState::Active => "active",
         LicenseState::ReadOnly => "read_only",
@@ -1337,8 +1322,10 @@ pub async fn check_online(state: &MobileState) -> Result<LicenseOnlineCheckResul
         LicenseState::Revoked => "revoked",
     };
 
-    let resp = match client
+    let resp = match state
+        .http
         .post(format!("{}/api/v1/heartbeat", server_url.trim_end_matches('/')))
+        .timeout(std::time::Duration::from_secs(5))
         .json(&json!({
             "v": 1,
             "produk": LICENSE_PRODUCT,
@@ -1565,7 +1552,8 @@ pub fn enforce_any(
     }
     let fresh = current_device_code(state).ok().and_then(|code| {
         let text = stored_license(state).ok().flatten();
-        grant_from(&evaluate_text(text.as_deref(), &code))
+        let directive = stored_directive(state).ok().flatten();
+        grant_from(&evaluate_text(text.as_deref(), directive.as_deref(), &code))
     });
     if let Some(fresh) = fresh {
         *grant = fresh;

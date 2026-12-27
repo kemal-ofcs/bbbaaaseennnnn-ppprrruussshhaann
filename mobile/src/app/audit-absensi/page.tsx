@@ -93,8 +93,10 @@ export default function AuditAbsensiMobilePage() {
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       router.replace("/login");
+    } else if (!authLoading && isAuthenticated && !canView) {
+      router.replace("/dashboard");
     }
-  }, [authLoading, isAuthenticated, router]);
+  }, [authLoading, isAuthenticated, canView, router]);
 
   const loadData = useCallback(async (targetTanggal?: string) => {
     setLoading(true);

@@ -36,6 +36,7 @@ import {
   saveSalaryConfigsBulk,
 } from "@/lib/gateways/payroll";
 import { syncNow } from "@/lib/gateways/sync-status";
+import { useConfirmDialog } from "@/lib/hooks/useConfirmDialog";
 import { useHydrated } from "@/lib/hooks/useHydrated";
 import { tanggalTampil } from "@/lib/validations/tutup-buku";
 
@@ -46,6 +47,8 @@ const IDR = new Intl.NumberFormat("id-ID", {
 });
 
 export default function PayrollConfigPage() {
+  const isSubmittingRef = useRef(false);
+  const { konfirmasi, dialogKonfirmasi } = useConfirmDialog();
   const isHydrated = useHydrated();
   const router = useRouter();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
@@ -190,7 +193,7 @@ export default function PayrollConfigPage() {
     try {
       await syncNow();
     } catch {
-      // Ignore
+      // Sinkronisasi latar belakang gagal saat offline: tetap muat ulang data lokal.
     } finally {
       await Promise.all([loadSalaryData(), loadComponentsData()]);
       setIsSyncing(false);
@@ -199,37 +202,39 @@ export default function PayrollConfigPage() {
 
   const handleSaveSalary = async (e: React.FormEvent) => {
     e.preventDefault();
-    const lanjut = await konfirmasiData([
-      {
-        label: "Karyawan",
-        nilai: String(
-          employees.find(
-            (emp) => String(emp.id_unik) === draftSalary.id_karyawan,
-          )?.nama ?? draftSalary.id_karyawan,
-        ),
-      },
-      {
-        label: "Skema",
-        nilai:
-          draftSalary.salary_type === "FLAT_DAILY"
-            ? "Gaji harian tetap"
-            : "Per jam",
-      },
-      {
-        label: "Tarif",
-        nilai:
-          draftSalary.salary_type === "FLAT_DAILY"
-            ? `${IDR.format(draftSalary.daily_rate ?? 0)}/hari`
-            : `${IDR.format(draftSalary.rate_per_hour ?? 0)}/jam`,
-      },
-      { label: "Status PTKP", nilai: draftSalary.ptkp_status },
-      {
-        label: "Berlaku mulai",
-        nilai: tanggalTampil(draftSalary.effective_date ?? ""),
-      },
-    ]);
-    if (!lanjut) return;
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     try {
+      const lanjut = await konfirmasiData([
+        {
+          label: "Karyawan",
+          nilai: String(
+            employees.find(
+              (emp) => String(emp.id_unik) === draftSalary.id_karyawan,
+            )?.nama ?? draftSalary.id_karyawan,
+          ),
+        },
+        {
+          label: "Skema",
+          nilai:
+            draftSalary.salary_type === "FLAT_DAILY"
+              ? "Gaji harian tetap"
+              : "Per jam",
+        },
+        {
+          label: "Tarif",
+          nilai:
+            draftSalary.salary_type === "FLAT_DAILY"
+              ? `${IDR.format(draftSalary.daily_rate ?? 0)}/hari`
+              : `${IDR.format(draftSalary.rate_per_hour ?? 0)}/jam`,
+        },
+        { label: "Status PTKP", nilai: draftSalary.ptkp_status },
+        {
+          label: "Berlaku mulai",
+          nilai: tanggalTampil(draftSalary.effective_date ?? ""),
+        },
+      ]);
+      if (!lanjut) return;
       await saveSalaryConfig(draftSalary);
       setModalSalaryOpen(false);
       setFeedback({
@@ -243,6 +248,8 @@ export default function PayrollConfigPage() {
         message:
           err instanceof Error ? err.message : "Gagal menyimpan rate gaji.",
       });
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
@@ -324,7 +331,7 @@ export default function PayrollConfigPage() {
 
   const handleBulkApply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmittingBulkRef.current) return;
+    if (isSubmittingBulkRef.current || isSubmittingRef.current) return;
     const branchName =
       branches.find((b) => b.id_cabang === bulkDraft.id_cabang)?.nama ??
       bulkDraft.id_cabang;
@@ -377,6 +384,7 @@ export default function PayrollConfigPage() {
     ]);
     if (!lanjut) return;
     isSubmittingBulkRef.current = true;
+    isSubmittingRef.current = true;
     setIsSubmittingBulk(true);
     try {
       const res = await saveSalaryConfigsBulk({
@@ -411,12 +419,24 @@ export default function PayrollConfigPage() {
       });
     } finally {
       isSubmittingBulkRef.current = false;
+      isSubmittingRef.current = false;
       setIsSubmittingBulk(false);
     }
   };
 
   const handleDeleteSalary = async (id: string, name: string) => {
-    if (!confirm(`Hapus rate gaji untuk "${name}"?`)) return;
+    if (isSubmittingRef.current) return;
+    if (
+      !(await konfirmasi({
+        title: "Hapus rate gaji?",
+        description: `Hapus rate gaji untuk "${name}"?`,
+        confirmLabel: "Hapus",
+        tone: "danger",
+      }))
+    ) {
+      return;
+    }
+    isSubmittingRef.current = true;
     try {
       await deleteSalaryConfig(id);
       setFeedback({
@@ -430,47 +450,52 @@ export default function PayrollConfigPage() {
         message:
           err instanceof Error ? err.message : "Gagal menghapus rate gaji.",
       });
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
   const handleSaveComponent = async (e: React.FormEvent) => {
     e.preventDefault();
-    const lanjut = await konfirmasiData([
-      { label: "Nama komponen", nilai: draftComp.name },
-      {
-        label: "Kategori",
-        nilai: draftComp.category === "ALLOWANCE" ? "Tunjangan" : "Potongan",
-      },
-      {
-        label: "Nilai",
-        nilai:
-          draftComp.calc_type === "FIXED"
-            ? IDR.format(draftComp.default_value ?? 0)
-            : `${draftComp.default_value ?? 0}% (${draftComp.basis_persen === "GROSS" ? "Total Bruto" : "Gaji Pokok"})`,
-      },
-      {
-        label: "Penerima",
-        nilai:
-          draftComp.applies_to === "ALL"
-            ? "Semua karyawan"
-            : String(
-                employees.find(
-                  (emp) => String(emp.id_unik) === String(draftComp.applies_to),
-                )?.nama ?? String(draftComp.applies_to),
-              ),
-      },
-      ...(draftComp.category === "ALLOWANCE"
-        ? [
-            {
-              label: "Dasar BPJS",
-              nilai:
-                draftComp.dasar_bpjs === 1 ? "Ya, tunjangan tetap" : "Tidak",
-            },
-          ]
-        : []),
-    ]);
-    if (!lanjut) return;
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     try {
+      const lanjut = await konfirmasiData([
+        { label: "Nama komponen", nilai: draftComp.name },
+        {
+          label: "Kategori",
+          nilai: draftComp.category === "ALLOWANCE" ? "Tunjangan" : "Potongan",
+        },
+        {
+          label: "Nilai",
+          nilai:
+            draftComp.calc_type === "FIXED"
+              ? IDR.format(draftComp.default_value ?? 0)
+              : `${draftComp.default_value ?? 0}% (${draftComp.basis_persen === "GROSS" ? "Total Bruto" : "Gaji Pokok"})`,
+        },
+        {
+          label: "Penerima",
+          nilai:
+            draftComp.applies_to === "ALL"
+              ? "Semua karyawan"
+              : String(
+                  employees.find(
+                    (emp) =>
+                      String(emp.id_unik) === String(draftComp.applies_to),
+                  )?.nama ?? String(draftComp.applies_to),
+                ),
+        },
+        ...(draftComp.category === "ALLOWANCE"
+          ? [
+              {
+                label: "Dasar BPJS",
+                nilai:
+                  draftComp.dasar_bpjs === 1 ? "Ya, tunjangan tetap" : "Tidak",
+              },
+            ]
+          : []),
+      ]);
+      if (!lanjut) return;
       await savePayrollComponent(draftComp);
       setModalCompOpen(false);
       setFeedback({
@@ -484,11 +509,24 @@ export default function PayrollConfigPage() {
         message:
           err instanceof Error ? err.message : "Gagal menyimpan komponen.",
       });
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
   const handleDeleteComponent = async (id: string) => {
-    if (!confirm("Apakah Anda yakin ingin menghapus komponen ini?")) return;
+    if (isSubmittingRef.current) return;
+    if (
+      !(await konfirmasi({
+        title: "Hapus komponen?",
+        description: "Apakah Anda yakin ingin menghapus komponen ini?",
+        confirmLabel: "Hapus",
+        tone: "danger",
+      }))
+    ) {
+      return;
+    }
+    isSubmittingRef.current = true;
     try {
       await deletePayrollComponent(id);
       setFeedback({ type: "success", message: "Komponen berhasil dihapus." });
@@ -499,6 +537,8 @@ export default function PayrollConfigPage() {
         message:
           err instanceof Error ? err.message : "Gagal menghapus komponen.",
       });
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
@@ -597,6 +637,7 @@ export default function PayrollConfigPage() {
               <input
                 id="salary-search-input"
                 type="text"
+                aria-label="Cari karyawan"
                 placeholder="Cari nama karyawan..."
                 value={salarySearch}
                 onChange={(e) => setSalarySearch(e.target.value)}
@@ -1578,6 +1619,7 @@ export default function PayrollConfigPage() {
             </form>
           </Modal>
         ) : null}
+        {dialogKonfirmasi}
       </div>
     </AppShell>
   );

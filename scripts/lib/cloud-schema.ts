@@ -18,9 +18,15 @@ import Database from "bun:sqlite";
 
 export type TableSchema = Map<string, Set<string>>;
 
-/** Statement DDL yang layak dijalankan ulang di SQLite lokal. */
+/**
+ * Statement DDL yang layak dijalankan ulang di SQLite lokal.
+ *
+ * `CREATE VIEW` ikut sejak v35: stok inventaris dihitung lewat view
+ * `inventory_saldo`, dan query aplikasi membacanya. Tanpa view ini `audit:sql`
+ * tidak bisa mem-`prepare` query stok sama sekali.
+ */
 const DDL_PREFIX =
-  /^\s*(CREATE\s+TABLE|CREATE\s+INDEX|CREATE\s+UNIQUE\s+INDEX|ALTER\s+TABLE)\b/i;
+  /^\s*(CREATE\s+TABLE|CREATE\s+INDEX|CREATE\s+UNIQUE\s+INDEX|CREATE\s+VIEW|ALTER\s+TABLE)\b/i;
 
 /** Batch yang memuat DDL di tengahnya, misalnya diawali `PRAGMA`. */
 const DDL_ANYWHERE = /\b(CREATE\s+TABLE|ALTER\s+TABLE)\b/i;
@@ -75,10 +81,10 @@ function sliceRegion(
     throw new Error(`Penanda awal tidak ditemukan: ${startMarker}`);
   }
 
-  // Beberapa penanda akhir boleh diberikan, dan yang paling awal ditemukan
-  // dipakai. Fungsi yang mengikuti sebuah wilayah bisa berpindah atau hilang
-  // saat `turso.rs` disusun ulang, dan satu nama yang tidak lagi ada membuat
-  // seluruh audit skema mati dengan pesan yang menunjuk fungsi yang salah.
+  // Fungsi yang mengikuti sebuah wilayah berbeda antar basis kode — template
+  // tidak memiliki setiap fungsi penyembuh yang ada di aplikasi turunannya.
+  // Kandidat pertama yang ditemukan dipakai, sehingga menambah atau menghapus
+  // fungsi yang tidak berkaitan tidak merusak ekstraksi.
   const candidates = typeof endMarkers === "string" ? [endMarkers] : endMarkers;
   let end = -1;
   for (const marker of candidates) {
@@ -186,11 +192,33 @@ export function collectLocalDdl(storageSource: string): string[] {
   return statements;
 }
 
-/** Bangun struktur skema dengan benar-benar menjalankan DDL-nya. */
-export function buildSchemaFromDdl(
+/**
+ * Jalankan DDL-nya ke database sementara dan kembalikan database yang MASIH
+ * terbuka.
+ *
+ * `buildSchemaFromDdl` hanya butuh bentuk akhir skemanya lalu menutup database
+ * itu. `audit:sql` butuh yang sebaliknya: database hidup untuk mem-`prepare`
+ * setiap query aplikasi terhadapnya. Keduanya wajib memakai jalur DDL yang
+ * sama persis — parser DDL kedua akan menjadi sumber drift baru.
+ */
+export function openDatabaseFromDdl(
   statements: string[],
   label: string,
-): TableSchema {
+  /**
+   * Izinkan sebuah tabel didefinisikan ulang oleh set DDL berikutnya.
+   *
+   * HANYA untuk pemanggil yang sengaja MENGGABUNGKAN beberapa lapisan DDL
+   * sekaligus (`audit:sql` menumpuk lokal + cloud + perbaikan supaya tabel
+   * cloud-only ikut terbentuk). Beberapa tabel milik Web ditulis dengan
+   * `CREATE TABLE` polos, sehingga tumpang tindihnya pasti terjadi dan bukan
+   * pertanda drift.
+   *
+   * `audit:schema` memeriksa tiap lapisan SENDIRI-SENDIRI dan wajib tetap
+   * menolak tabel ganda — jangan pernah menyalakan opsi ini di sana, karena
+   * justru bentrokan itulah drift yang dicarinya.
+   */
+  izinkanTabelGanda = false,
+): Database {
   const db = new Database(":memory:");
   const failures: string[] = [];
 
@@ -203,6 +231,7 @@ export function buildSchemaFromDdl(
       // SQLite. Itu bukan kesalahan: di produksi `ensure_column` memeriksa
       // keberadaan kolom lebih dulu dan melewatinya.
       if (/duplicate column name/i.test(message)) continue;
+      if (izinkanTabelGanda && /already exists/i.test(message)) continue;
       const preview = statement.slice(0, 110).replace(/\s+/g, " ");
       failures.push(`${message}\n        SQL: ${preview}…`);
     }
@@ -215,6 +244,15 @@ export function buildSchemaFromDdl(
     );
   }
 
+  return db;
+}
+
+/** Bangun struktur skema dengan benar-benar menjalankan DDL-nya. */
+export function buildSchemaFromDdl(
+  statements: string[],
+  label: string,
+): TableSchema {
+  const db = openDatabaseFromDdl(statements, label);
   const schema = readSchema(db);
   db.close();
   return schema;

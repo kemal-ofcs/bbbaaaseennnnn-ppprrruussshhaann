@@ -185,8 +185,12 @@ export async function getRekapHarian(filter?: {
   tanggal_mulai?: string;
   tanggal_selesai?: string;
   divisi?: string;
+  limit?: number;
+  offset?: number;
 }) {
   await ensureDbInitialized();
+  const limit = Math.min(2000, Math.max(1, filter?.limit || 2000));
+  const offset = Math.max(0, filter?.offset || 0);
 
   let query = `
     SELECT a.*, COALESCE((SELECT d.nama FROM hr_divisi_nama n JOIN hr_divisi d ON d.id_divisi = n.id_divisi WHERE LOWER(TRIM(n.nama)) = LOWER(TRIM(a.kelas_divisi)) ORDER BY n.created_at, n.id_nama LIMIT 1), a.kelas_divisi) AS kelas_divisi, m.kode_karyawan, s.nama_shift, s.kode_shift
@@ -211,7 +215,9 @@ export async function getRekapHarian(filter?: {
     params.push(filter.divisi);
   }
 
-  query += " ORDER BY a.update_terakhir DESC, a.tanggal DESC, a.nama ASC;";
+  query +=
+    " ORDER BY a.update_terakhir DESC, a.tanggal DESC, a.nama ASC LIMIT ? OFFSET ?;";
+  params.push(limit, offset);
 
   const res = await db.execute({ sql: query, args: params });
   return res.rows as unknown as Record<string, unknown>[];
@@ -398,7 +404,9 @@ export const LAPORAN_KEHADIRAN_SQL = {
     WHERE m.status_aktif = 'Aktif'
       OR EXISTS (SELECT 1 FROM absensi_harian a WHERE a.id_karyawan = m.id_unik
         AND a.tanggal BETWEEN ?1 AND ?2)
-    ORDER BY m.nama;
+    ORDER BY m.nama
+    -- batas: daftar karyawan perusahaan, dibatasi jumlah personil di master_data
+    ;
   `,
   hari: `
     SELECT json_object(

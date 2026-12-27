@@ -236,7 +236,7 @@ async function petaKeputusan(
   ids: string[],
 ): Promise<Map<string, KeputusanKinerja[]>> {
   const r = await db.execute({
-    sql: "SELECT * FROM hr_kinerja_keputusan WHERE id_penilaian IN (SELECT value FROM json_each(?1)) ORDER BY id_keputusan;",
+    sql: "SELECT * FROM hr_kinerja_keputusan WHERE id_penilaian IN (SELECT value FROM json_each(?1)) ORDER BY id_keputusan\n-- batas: dibatasi daftar id_penilaian induk dari satu periode atau satu karyawan\n;",
     args: [JSON.stringify(ids)],
   });
   const peta = new Map<string, KeputusanKinerja[]>();
@@ -252,7 +252,7 @@ async function petaNilai(
   ids: string[],
 ): Promise<Map<string, BarisNilai[]>> {
   const r = await db.execute({
-    sql: "SELECT * FROM hr_kinerja_nilai WHERE id_penilaian IN (SELECT value FROM json_each(?1)) ORDER BY id_penilaian, urutan, id_aspek;",
+    sql: "SELECT * FROM hr_kinerja_nilai WHERE id_penilaian IN (SELECT value FROM json_each(?1)) ORDER BY id_penilaian, urutan, id_aspek\n-- batas: dibatasi daftar id_penilaian induk dari satu periode atau satu karyawan\n;",
     args: [JSON.stringify(ids)],
   });
   const peta = new Map<string, BarisNilai[]>();
@@ -590,7 +590,7 @@ export async function daftarKinerja(
             args: [idKaryawan],
           }
         : {
-            sql: "SELECT * FROM hr_kinerja_penilaian WHERE periode_mulai <= ?2 AND periode_selesai >= ?1 ORDER BY periode_mulai, id_penilaian;",
+            sql: "SELECT * FROM hr_kinerja_penilaian WHERE periode_mulai <= ?2 AND periode_selesai >= ?1 ORDER BY periode_mulai, id_penilaian\n-- batas: satu periode penilaian aktif, paling banyak satu penilaian aktif per karyawan\n;",
             args: [mulai, selesai],
           },
     ),

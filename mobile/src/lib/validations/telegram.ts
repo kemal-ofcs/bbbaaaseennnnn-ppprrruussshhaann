@@ -542,7 +542,9 @@ JOIN master_data m ON m.id_unik = p.id_karyawan AND m.status_aktif = 'Aktif'
 WHERE ${KINERJA_TANPA_BATAL_SQL}
   AND EXISTS (SELECT 1 FROM ${KINERJA_AJUKAN_SQL})
   AND NOT EXISTS (SELECT 1 FROM hr_kinerja_keputusan f WHERE f.id_penilaian = p.id_penilaian AND f.jenis = 'Final' AND f.sidik = p.sidik)
-ORDER BY p.id_penilaian;`;
+ORDER BY p.id_penilaian
+-- batas: hanya penilaian aktif berstatus Menunggu Persetujuan yang belum final atau batal
+;`;
 
 /**
  * Karyawan Aktif beserta penilaian akar yang tidak dibatalkan untuk satu
@@ -553,7 +555,9 @@ export const TELEGRAM_SQL_HR_KINERJA_PERIODE = `SELECT m.id_unik, m.tanggal_daft
        json((SELECT json_group_array(json_object('sidik', p.sidik, 'keputusan', ${KEPUTUSAN_KINERJA_JSON_SQL})) FROM hr_kinerja_penilaian p WHERE p.id_karyawan = m.id_unik AND p.id_ref IS NULL AND p.periode_jenis = ? AND p.periode_mulai = ? AND ${KINERJA_TANPA_BATAL_SQL})) AS penilaian
 FROM master_data m
 WHERE m.status_aktif = 'Aktif'
-ORDER BY m.id_unik;`;
+ORDER BY m.id_unik
+-- batas: satu baris per karyawan aktif untuk satu periode penilaian (?, ?)
+;`;
 
 /**
  * Pelamar yang dicatat kemarin (WIB) per lowongan; `?1` = tanggal WIB hari

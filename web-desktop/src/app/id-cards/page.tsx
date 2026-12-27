@@ -213,6 +213,7 @@ const DEFAULT_ID_CARD_ELEMENTS: IdCardElement[] = [
 type ActiveTab = "cards" | "builder" | "layout";
 
 export default function IdCardsPage() {
+  const isSubmittingRef = useRef(false);
   const hydrated = useHydrated();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
@@ -565,7 +566,9 @@ export default function IdCardsPage() {
     side: CardSide = "front",
     overrideFilename?: string,
   ) => {
+    if (isSubmittingRef.current) return;
     if (!template) return;
+    isSubmittingRef.current = true;
     const id = String(row.id_unik);
     const nama = String(row.nama || id);
     setWorkingId(id);
@@ -606,6 +609,7 @@ export default function IdCardsPage() {
         cause instanceof Error ? cause.message : "ID card gagal diunduh.",
       );
     } finally {
+      isSubmittingRef.current = false;
       setWorkingId(null);
     }
   };
@@ -640,7 +644,9 @@ export default function IdCardsPage() {
 
   // Execute Print using in-DOM high-res print engine
   const handleExecutePrint = async () => {
+    if (isSubmittingRef.current) return;
     if (!template || printTargetRows.length === 0) return;
+    isSubmittingRef.current = true;
     setPrintBusy(true);
     try {
       setMessage(
@@ -714,13 +720,16 @@ export default function IdCardsPage() {
           : "Gagal memproses pencetakan ID card.",
       );
     } finally {
+      isSubmittingRef.current = false;
       setPrintBusy(false);
     }
   };
 
   // Builder actions
   const handleSaveTemplate = async () => {
+    if (isSubmittingRef.current) return;
     if (!template) return;
+    isSubmittingRef.current = true;
     setBuilderBusy(true);
     try {
       const saved = await saveIdCardTemplate(template);
@@ -735,6 +744,7 @@ export default function IdCardsPage() {
           : "Gagal menyimpan template ID card.",
       );
     } finally {
+      isSubmittingRef.current = false;
       setBuilderBusy(false);
     }
   };
@@ -1642,6 +1652,7 @@ export default function IdCardsPage() {
                       <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-slate-950 px-2 py-0.5">
                         <input
                           type="number"
+                          aria-label="Nilai posisi X mendatar dalam persen"
                           min={0}
                           max={100}
                           step={0.1}
@@ -1660,6 +1671,7 @@ export default function IdCardsPage() {
                     </div>
                     <input
                       type="range"
+                      aria-label="Geser posisi X mendatar"
                       min={0}
                       max={100}
                       step={0.1}
@@ -1740,6 +1752,7 @@ export default function IdCardsPage() {
                       <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-slate-950 px-2 py-0.5">
                         <input
                           type="number"
+                          aria-label="Nilai posisi Y tegak dalam persen"
                           min={0}
                           max={100}
                           step={0.1}
@@ -1758,6 +1771,7 @@ export default function IdCardsPage() {
                     </div>
                     <input
                       type="range"
+                      aria-label="Geser posisi Y tegak"
                       min={0}
                       max={100}
                       step={0.1}
@@ -1841,6 +1855,7 @@ export default function IdCardsPage() {
                       <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-slate-950 px-2 py-0.5">
                         <input
                           type="number"
+                          aria-label="Nilai lebar box dalam persen"
                           min={2}
                           max={100}
                           step={0.5}
@@ -1860,6 +1875,7 @@ export default function IdCardsPage() {
                     </div>
                     <input
                       type="range"
+                      aria-label="Geser lebar box"
                       min={2}
                       max={100}
                       step={0.5}
@@ -1948,6 +1964,7 @@ export default function IdCardsPage() {
                       <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-slate-950 px-2 py-0.5">
                         <input
                           type="number"
+                          aria-label="Nilai tinggi box dalam persen"
                           min={2}
                           max={100}
                           step={0.5}
@@ -1967,6 +1984,7 @@ export default function IdCardsPage() {
                     </div>
                     <input
                       type="range"
+                      aria-label="Geser tinggi box"
                       min={2}
                       max={100}
                       step={0.5}
@@ -2396,6 +2414,7 @@ export default function IdCardsPage() {
 
               <select
                 id="modal-layout-preset-select"
+                aria-label="Preset layout cetak"
                 value={activeLayout.presetId}
                 onChange={(e) => {
                   const found = printLayouts.find(
@@ -3030,6 +3049,7 @@ export default function IdCardsPage() {
               </div>
               <select
                 id="layout-preset-select"
+                aria-label="Preset layout cetak"
                 value={activeLayout.presetId}
                 onChange={(e) => {
                   const found = printLayouts.find(
@@ -3052,6 +3072,7 @@ export default function IdCardsPage() {
               <div className="flex gap-2">
                 <input
                   type="text"
+                  aria-label="Nama preset layout baru"
                   value={newPresetName}
                   onChange={(e) => setNewPresetName(e.target.value)}
                   placeholder="Nama preset baru..."
@@ -3620,6 +3641,7 @@ export default function IdCardsPage() {
                                 Slot {slotNum + 1}
                               </div>
                               <select
+                                aria-label="Pilih kartu dan sisi untuk slot cetak"
                                 value={
                                   slot
                                     ? `${slot.cardIndex}|${slot.side}`

@@ -37,6 +37,7 @@ import {
   prosesImportOffline,
 } from "@/lib/gateways/offline-import";
 import { getDaftarShift } from "@/lib/gateways/shift";
+import { useConfirmDialog } from "@/lib/hooks/useConfirmDialog";
 import { eventImportKembar } from "@/lib/validations/import-kembar";
 import { tanggalTampil } from "@/lib/validations/tutup-buku";
 
@@ -67,6 +68,7 @@ const STATUS_ABSEN_MANUAL_OPTIONS = [
 
 export default function OperationalPage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { konfirmasi, dialogKonfirmasi } = useConfirmDialog();
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<OperationalTab>("koreksi");
@@ -129,8 +131,10 @@ export default function OperationalPage() {
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       router.replace("/login");
+    } else if (!authLoading && isAuthenticated && !isOperational) {
+      router.replace("/dashboard");
     }
-  }, [authLoading, isAuthenticated, router]);
+  }, [authLoading, isAuthenticated, isOperational, router]);
 
   // Load master data once
   useEffect(() => {
@@ -150,8 +154,16 @@ export default function OperationalPage() {
             setBckShiftId(Number(shiftData[0].id_shift || 1));
           }
         }
-      } catch {
-        // Silently handled
+      } catch (err) {
+        if (!cancelled) {
+          setFeedback({
+            type: "error",
+            message:
+              err instanceof Error
+                ? err.message
+                : "Gagal memuat daftar karyawan atau shift.",
+          });
+        }
       } finally {
         if (!cancelled) setLoadingMaster(false);
       }
@@ -187,8 +199,16 @@ export default function OperationalPage() {
           if (seq !== loadSeqRef.current) return;
           setImports(data || []);
         }
-      } catch {
-        // Silently handled
+      } catch (err) {
+        if (seq === loadSeqRef.current) {
+          setFeedback({
+            type: "error",
+            message:
+              err instanceof Error
+                ? err.message
+                : "Gagal memuat data operasional.",
+          });
+        }
       } finally {
         if (seq === loadSeqRef.current) setLoadingList(false);
       }
@@ -248,13 +268,19 @@ export default function OperationalPage() {
     );
     if (
       (ids.length > 1 || sudahAda.length > 0) &&
-      !confirm(
-        `${korJenis} pada tanggal ${date} untuk ${ids.length} karyawan.${
+      !(await konfirmasi({
+        title:
+          ids.length > 1
+            ? `Simpan koreksi untuk ${ids.length} karyawan?`
+            : "Perbarui koreksi yang sudah ada?",
+        description: `${korJenis} pada tanggal ${tanggalTampil(date)} untuk ${ids.length} karyawan.`,
+        preserved:
           sudahAda.length > 0
-            ? ` ${sudahAda.length} di antaranya sudah punya koreksi pada tanggal ini dan akan diperbarui.`
-            : ""
-        } Lanjutkan?`,
-      )
+            ? `${sudahAda.length} karyawan di antaranya sudah punya koreksi pada tanggal ini dan akan diperbarui.`
+            : undefined,
+        confirmLabel: "Ya, simpan",
+        tone: "warning",
+      }))
     ) {
       return;
     }
@@ -480,7 +506,17 @@ export default function OperationalPage() {
 
   // Delete Action Handlers
   const handleDeleteKoreksi = async (idReferensi: string) => {
-    if (!confirm("Batalkan dan hapus data koreksi admin ini?")) return;
+    if (
+      !(await konfirmasi({
+        title: "Hapus koreksi admin?",
+        description:
+          "Data koreksi admin pada tanggal ini akan dibatalkan dan dihapus.",
+        preserved: "Jejak audit penghapusan tetap tercatat.",
+        confirmLabel: "Ya, hapus",
+        tone: "danger",
+      }))
+    )
+      return;
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     setFeedback(null);
@@ -519,9 +555,14 @@ export default function OperationalPage() {
     tanggal: string,
   ) => {
     if (
-      !confirm(
-        `Apakah kamu ingin menghapus penugasan backup ini: ${tanggal}, ${namaPengganti} menggantikan ${namaAsal}? Data yang dihapus tidak dapat dikembalikan.`,
-      )
+      !(await konfirmasi({
+        title: "Hapus penugasan backup?",
+        description: `Penugasan backup pada ${tanggal} (${namaPengganti} menggantikan ${namaAsal}) akan dihapus permanen.`,
+        preserved:
+          "Data master karyawan dan log scan asli tidak ikut terhapus.",
+        confirmLabel: "Ya, hapus",
+        tone: "danger",
+      }))
     )
       return;
 
@@ -561,7 +602,17 @@ export default function OperationalPage() {
   };
 
   const handleCancelBackup = async (idBackup: string) => {
-    if (!confirm("Batalkan penugasan backup ini?")) return;
+    if (
+      !(await konfirmasi({
+        title: "Batalkan penugasan backup?",
+        description:
+          "Status penugasan backup ini akan diubah menjadi dibatalkan.",
+        preserved: "Riwayat penugasan tetap tersimpan untuk audit.",
+        confirmLabel: "Ya, batalkan",
+        tone: "warning",
+      }))
+    )
+      return;
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     setFeedback(null);
@@ -599,7 +650,17 @@ export default function OperationalPage() {
   };
 
   const handleDeleteImport = async (eventKey: string) => {
-    if (!confirm("Hapus entri manual ini?")) return;
+    if (
+      !(await konfirmasi({
+        title: "Hapus entri manual?",
+        description:
+          "Entri absensi manual ini akan dihapus dan efeknya dibatalkan.",
+        preserved: "Jejak audit penghapusan tetap tercatat.",
+        confirmLabel: "Ya, hapus",
+        tone: "danger",
+      }))
+    )
+      return;
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     setFeedback(null);
@@ -662,6 +723,7 @@ export default function OperationalPage() {
           <div className="mb-3">
             <input
               type="date"
+              aria-label="Tanggal operasional"
               value={date}
               onChange={(e) => {
                 triggerHaptic("light");
@@ -1206,6 +1268,7 @@ export default function OperationalPage() {
           </div>
         )}
       </div>
+      {dialogKonfirmasi}
     </MobileAppShell>
   );
 }

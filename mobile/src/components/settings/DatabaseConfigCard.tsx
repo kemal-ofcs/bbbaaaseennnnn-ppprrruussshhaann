@@ -1,0 +1,402 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/ui/Icon";
+import { konfirmasiData } from "@/components/ui/KonfirmasiData";
+import { triggerHaptic } from "@/lib/client/haptics";
+import {
+  clearTursoConfig,
+  getDatabaseConfig,
+  saveTursoConfig,
+  type TursoConnectionStatus,
+  testTursoConnection,
+} from "@/lib/gateways/turso-config";
+import { useConfirmDialog } from "@/lib/hooks/useConfirmDialog";
+import {
+  DATABASE_PROVIDER_OPTIONS,
+  type DatabaseProvider,
+  describeProvider,
+  providerNeedsEndpoint,
+  reviewDatabaseEndpoint,
+} from "@/lib/validations/database-endpoint";
+
+export interface DatabaseConfigCardProps {
+  onProviderChange: (provider: DatabaseProvider) => void;
+  onNotify: (message: string, timeoutMs?: number) => void;
+}
+
+export function DatabaseConfigCard({
+  onProviderChange,
+  onNotify,
+}: DatabaseConfigCardProps) {
+  const isSubmittingRef = useRef(false);
+  const { konfirmasi, dialogKonfirmasi } = useConfirmDialog();
+  const [tursoUrl, setTursoUrl] = useState("");
+  const [tursoProvider, setTursoProvider] = useState<DatabaseProvider>("turso");
+  const [tursoAllowInsecure, setTursoAllowInsecure] = useState(false);
+  const [tursoTokenSaved, setTursoTokenSaved] = useState(false);
+  const [tursoToken, setTursoToken] = useState("");
+  const [showTursoToken, setShowTursoToken] = useState(false);
+  const [tursoBusy, setTursoBusy] = useState(false);
+  const [tursoTesting, setTursoTesting] = useState(false);
+  const [tursoTestStatus, setTursoTestStatus] =
+    useState<TursoConnectionStatus | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    // Provider ikut dimuat: tanpa itu perangkat yang terhubung ke server LAN
+    // selalu tampil dalam mode Turso dan penyimpanan berikutnya menolak
+    // alamat LAN-nya sendiri.
+    getDatabaseConfig()
+      .then((config) => {
+        if (cancelled || !config.configured) return;
+        setTursoUrl(config.databaseUrl);
+        setTursoProvider(config.provider);
+        onProviderChange(config.provider);
+        setTursoAllowInsecure(config.allowInsecureTransport);
+        setTursoTokenSaved(config.authTokenSaved);
+      })
+      .catch(() => {
+        // Konfigurasi awal gagal dimuat; form tetap tampil dengan nilai kosong.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onProviderChange]);
+
+  // Cermin sisi klien dari `normalize_database_url` di Rust. Backend tetap
+  // penjaga sebenarnya; ini hanya supaya formulir bisa menjelaskan lebih awal.
+  const tursoEndpoint = reviewDatabaseEndpoint(
+    tursoUrl,
+    tursoProvider,
+    tursoAllowInsecure,
+  );
+  const tursoProviderInfo = describeProvider(tursoProvider);
+
+  const handleTursoSave = async () => {
+    if (isSubmittingRef.current) return;
+    const needsEndpoint = providerNeedsEndpoint(tursoProvider);
+    if (needsEndpoint && !tursoEndpoint.valid) {
+      onNotify(
+        tursoEndpoint.issue?.message ?? "URL database tidak dapat dipakai.",
+        4000,
+      );
+      return;
+    }
+    if (
+      needsEndpoint &&
+      tursoEndpoint.tokenRequired &&
+      !tursoToken.trim() &&
+      !tursoTokenSaved
+    ) {
+      onNotify("Auth Token wajib diisi untuk alamat database ini.", 4000);
+      return;
+    }
+    const lanjut = await konfirmasiData([
+      { label: "Jenis database", nilai: describeProvider(tursoProvider).label },
+      { label: "Alamat", nilai: needsEndpoint ? tursoUrl.trim() : null },
+      {
+        label: "Auth token",
+        nilai: needsEndpoint && tursoToken.trim() ? "Diubah" : null,
+      },
+    ]);
+    if (!lanjut) return;
+    setTursoBusy(true);
+    triggerHaptic("light");
+    isSubmittingRef.current = true;
+    try {
+      await saveTursoConfig(
+        needsEndpoint ? tursoUrl.trim() : "",
+        needsEndpoint ? tursoToken.trim() : "",
+        {
+          provider: tursoProvider,
+          allowInsecureTransport: tursoAllowInsecure,
+        },
+      );
+      if (tursoToken.trim().length > 0) setTursoTokenSaved(true);
+      onProviderChange(tursoProvider);
+      triggerHaptic("success");
+      onNotify(
+        `Konfigurasi ${describeProvider(tursoProvider).label} berhasil disimpan ke Vault!`,
+        4000,
+      );
+      const status = await testTursoConnection(
+        tursoUrl.trim(),
+        tursoToken.trim(),
+        {
+          provider: tursoProvider,
+          allowInsecureTransport: tursoAllowInsecure,
+        },
+      );
+      setTursoTestStatus(status);
+    } catch (error) {
+      triggerHaptic("error");
+      onNotify(
+        error instanceof Error
+          ? error.message
+          : "Gagal menyimpan konfigurasi Turso.",
+        4000,
+      );
+    } finally {
+      isSubmittingRef.current = false;
+      setTursoBusy(false);
+    }
+  };
+
+  const handleTursoTest = async () => {
+    setTursoTesting(true);
+    triggerHaptic("light");
+    try {
+      const status = await testTursoConnection(
+        tursoUrl.trim() || undefined,
+        tursoToken.trim() || undefined,
+        {
+          provider: tursoProvider,
+          allowInsecureTransport: tursoAllowInsecure,
+        },
+      );
+      setTursoTestStatus(status);
+      if (status.connected) {
+        triggerHaptic("success");
+        onNotify(
+          `Koneksi Berhasil! Latensi: ${status.latency_ms ?? 0} ms`,
+          4000,
+        );
+      } else {
+        triggerHaptic("error");
+        onNotify(`Koneksi gagal: ${status.error_message || "Error"}`, 4000);
+      }
+    } catch (error) {
+      triggerHaptic("error");
+      onNotify(
+        error instanceof Error ? error.message : "Gagal menguji koneksi Turso.",
+        4000,
+      );
+    } finally {
+      setTursoTesting(false);
+    }
+  };
+
+  const handleTursoClear = async () => {
+    const setuju = await konfirmasi({
+      title: "Hapus konfigurasi database cloud?",
+      description:
+        "URL dan Auth Token database cloud Turso akan dihapus dari vault perangkat ini.",
+      preserved: "Data lokal di SQLite perangkat tidak ikut terhapus.",
+      confirmLabel: "Ya, reset",
+      tone: "warning",
+    });
+    if (!setuju) return;
+    setTursoBusy(true);
+    triggerHaptic("warning");
+    try {
+      await clearTursoConfig();
+      setTursoUrl("");
+      setTursoToken("");
+      setTursoProvider("turso");
+      onProviderChange("turso");
+      setTursoAllowInsecure(false);
+      setTursoTokenSaved(false);
+      setTursoTestStatus(null);
+      onNotify("Konfigurasi database cloud Turso berhasil direset.", 3000);
+    } catch {
+      onNotify("Gagal mereset konfigurasi.", 3000);
+    } finally {
+      setTursoBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-cyan-950/20 via-slate-900/90 to-slate-900/95 p-4 backdrop-blur-md">
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="grid size-9 place-items-center rounded-xl bg-cyan-400/20 text-cyan-300">
+            <Icon name="database" className="size-5" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-white">Database (LibSQL)</h3>
+            <p className="text-[11px] text-slate-400">
+              Turso Cloud atau server database Anda sendiri
+            </p>
+          </div>
+        </div>
+        <span className="rounded-md bg-cyan-400/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-cyan-300 border border-cyan-400/20">
+          Superadmin
+        </span>
+      </div>
+
+      <div className="space-y-3 pt-1">
+        <fieldset className="space-y-2">
+          <legend className="block text-[11px] font-bold text-slate-300">
+            Jenis Database
+          </legend>
+          {DATABASE_PROVIDER_OPTIONS.map((option) => (
+            <label
+              key={option.value}
+              className={`grid min-w-0 cursor-pointer gap-1 rounded-xl border p-2.5 text-[11px] leading-4 transition ${
+                tursoProvider === option.value
+                  ? "border-cyan-400/60 bg-cyan-400/10 text-cyan-100"
+                  : "border-white/10 bg-slate-950/60 text-slate-400"
+              }`}
+            >
+              <span className="flex items-center gap-2 font-black">
+                <input
+                  type="radio"
+                  name="mobile-database-provider"
+                  value={option.value}
+                  checked={tursoProvider === option.value}
+                  onChange={() => {
+                    setTursoProvider(option.value);
+                    onProviderChange(option.value);
+                    setTursoAllowInsecure(false);
+                    setTursoTestStatus(null);
+                  }}
+                  className="size-4 shrink-0 accent-cyan-400"
+                />
+                <span className="min-w-0 truncate">{option.label}</span>
+              </span>
+              <span className="font-normal opacity-80">
+                {option.description}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+
+        {providerNeedsEndpoint(tursoProvider) ? (
+          <div>
+            <label
+              htmlFor="turso-url-input"
+              className="block text-[11px] font-bold text-slate-300 mb-1"
+            >
+              {tursoProvider === "turso"
+                ? "URL Database Cloud"
+                : "Alamat Server Database"}
+            </label>
+            <input
+              id="turso-url-input"
+              type="text"
+              inputMode="url"
+              value={tursoUrl}
+              onChange={(e) => {
+                setTursoUrl(e.target.value);
+                setTursoTestStatus(null);
+              }}
+              placeholder={tursoProviderInfo.urlPlaceholder}
+              className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs font-mono text-white outline-none focus:border-cyan-400"
+            />
+            {tursoUrl.trim().length > 0 && tursoEndpoint.issue ? (
+              <p className="mt-1 text-[11px] leading-4 text-amber-300">
+                {tursoEndpoint.issue.message}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-2.5 text-[11px] font-bold leading-4 text-cyan-100">
+            Data disimpan pada berkas SQLite di perangkat ini. Tidak ada alamat
+            server maupun Auth Token yang perlu diisi, dan aplikasi berjalan
+            penuh tanpa internet.
+          </div>
+        )}
+
+        {tursoProvider === "self_hosted" &&
+        (tursoEndpoint.issue?.code === "INSECURE_PUBLIC" ||
+          tursoAllowInsecure) ? (
+          <label className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-[11px] font-bold leading-4 text-rose-200">
+            <input
+              type="checkbox"
+              checked={tursoAllowInsecure}
+              onChange={(e) => {
+                setTursoAllowInsecure(e.target.checked);
+                setTursoTestStatus(null);
+              }}
+              className="mt-0.5 size-4 shrink-0 accent-rose-400"
+            />
+            <span>
+              Izinkan koneksi tanpa enkripsi ke alamat publik. Auth Token dan
+              data absensi dikirim sebagai teks biasa. Pakai hanya pada jaringan
+              yang benar-benar Anda percayai.
+            </span>
+          </label>
+        ) : null}
+
+        {providerNeedsEndpoint(tursoProvider) ? (
+          <div>
+            <label
+              htmlFor="turso-token-input"
+              className="block text-[11px] font-bold text-slate-300 mb-1"
+            >
+              {tursoEndpoint.tokenRequired
+                ? "Auth Token Database"
+                : "Auth Token Database (opsional)"}
+            </label>
+            <div className="relative">
+              <input
+                id="turso-token-input"
+                type={showTursoToken ? "text" : "password"}
+                value={tursoToken}
+                onChange={(e) => setTursoToken(e.target.value)}
+                placeholder={
+                  tursoTokenSaved
+                    ? "•••••••••••••••• (Tersimpan di vault)"
+                    : tursoProviderInfo.tokenPlaceholder
+                }
+                className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 pr-16 text-xs font-mono text-white outline-none focus:border-cyan-400"
+              />
+              <button
+                type="button"
+                onClick={() => setShowTursoToken((prev) => !prev)}
+                className="absolute right-1.5 top-1.5 rounded-lg bg-white/5 px-2 py-1 text-[10px] font-bold text-slate-300"
+              >
+                {showTursoToken ? "Tutup" : "Lihat"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {tursoTestStatus ? (
+          <div
+            className={`rounded-xl border p-2.5 text-xs font-semibold ${
+              tursoTestStatus.connected
+                ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+                : "border-rose-500/20 bg-rose-500/10 text-rose-300"
+            }`}
+          >
+            {tursoTestStatus.connected
+              ? `Terhubung ke ${tursoProviderInfo.label} (Latensi: ${tursoTestStatus.latency_ms ?? 0} ms)`
+              : `Gagal terhubung: ${tursoTestStatus.error_message || "Periksa token/URL"}`}
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap gap-2 pt-1">
+          <button
+            type="button"
+            onClick={handleTursoSave}
+            disabled={tursoBusy || tursoTesting}
+            className="flex-1 min-h-10 rounded-xl bg-cyan-400 px-3 text-xs font-black text-slate-950 shadow-md active:scale-95 transition disabled:opacity-50"
+          >
+            {tursoBusy ? "Menyimpan..." : "Simpan ke Vault"}
+          </button>
+          <button
+            type="button"
+            onClick={handleTursoTest}
+            disabled={tursoBusy || tursoTesting}
+            className="min-h-10 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-3 text-xs font-bold text-cyan-200 active:scale-95 transition disabled:opacity-50"
+          >
+            {tursoTesting ? "Menguji..." : "Uji Koneksi"}
+          </button>
+          {tursoUrl ? (
+            <button
+              type="button"
+              onClick={handleTursoClear}
+              disabled={tursoBusy || tursoTesting}
+              className="min-h-10 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-bold text-rose-300 active:scale-95 transition disabled:opacity-50"
+            >
+              Reset
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {dialogKonfirmasi}
+    </div>
+  );
+}

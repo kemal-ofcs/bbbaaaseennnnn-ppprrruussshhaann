@@ -73,12 +73,14 @@ export function VirtualPayrollTable({
         <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           <input
             type="text"
+            aria-label="Cari karyawan atau ID"
             placeholder="Cari karyawan / ID..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="px-3 py-1.5 text-sm bg-slate-800 border border-slate-700 rounded-lg text-slate-200 focus:outline-none focus:border-sky-500 w-full sm:w-64"
           />
           <PilihCari
+            aria-label="Filter divisi"
             value={divisiFilter}
             onChange={(e) => setDivisiFilter(e.target.value)}
             className="w-56 px-3 py-1.5 text-sm bg-slate-800 border border-slate-700 rounded-lg text-slate-200 focus:outline-none focus:border-sky-500"

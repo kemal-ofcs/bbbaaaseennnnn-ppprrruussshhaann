@@ -6,14 +6,14 @@ authors = ["you"]
 license = ""
 repository = ""
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.89.0"
 
 [lib]
 name = "absensi_sppg_desktop_lib"
 crate-type = ["rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.6.3", features = [] }
+tauri-build = { version = "2.7.4", features = [] }
 dotenvy = "0.15.7"
 
 [dependencies]
@@ -21,11 +21,15 @@ tokio = { version = "1", features = ["time"] }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
-tauri = { version = "2.11.3", features = [] }
+tauri = { version = "2.12.5", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-stronghold = "2.3.1"
-reqwest = { version = "0.13.4", features = ["json", "gzip", "brotli", "deflate"] }
-rusqlite = { version = "0.41.0", features = ["bundled"] }
+# `rustls-no-provider` mencegah reqwest menarik `aws-lc-rs`/`aws-lc-sys` (CMake C)
+# dan menjaga verifikasi TLS memakai `ring` + `webpki-roots` (tolak User CA MITM).
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls-no-provider", "gzip", "brotli", "deflate"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "0.26"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 sha2 = "0.10.9"
 # TOTP memakai SHA-1 (RFC 6238). Bukan pilihan gaya: Google Authenticator
 # mengabaikan parameter algorithm pada URI otpauth dan selalu memakai SHA-1,
@@ -44,6 +48,9 @@ rust_decimal = { version = "1.36", features = ["serde-with-str", "maths"] }
 # Verifikasi tanda tangan Ed25519 lisensi offline (`license.rs`).
 ring = "0.17"
 
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+libc = "0.2"
+
 # MachineGuid Windows untuk kode perangkat lisensi. Sudah ditarik hyper-util.
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
@@ -54,6 +61,9 @@ windows-registry = "0.6"
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 keyring = { version = "3.6", features = ["windows-native", "apple-native"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }
+
 [dev-dependencies]
 # Hanya untuk tes: `ensure_schema` bersifat async, dan menguji provisioning
 # mode lokal secara utuh menuntut sebuah runtime. Fitur `macros` sengaja tidak
@@ -61,6 +71,8 @@ keyring = { version = "3.6", features = ["windows-native", "apple-native"] }
 # dibangun manual sudah cukup. Tidak ikut ke binary rilis.
 tokio = { version = "1", features = ["rt"] }
 tempfile = "3.23.0"
+# Unit test memanggil `reqwest::Client::new()` tanpa melewati `run_with_context()`.
+reqwest = { version = "0.13.4", default-features = false, features = ["rustls"] }
 
 [profile.dev.package.scrypt]
 opt-level = 3
@@ -77,6 +89,38 @@ opt-level = 3
 [profile.dev.package.argon2]
 opt-level = 3
 
+[profile.dev.package.aes]
+opt-level = 3
+
+[profile.dev.package.cbc]
+opt-level = 3
+
 [profile.release]
+# Hindari thin-local LTO & rebuild penuh pada crate besar ini agar build Desktop
+# jauh lebih cepat di CPU 2-4 core; installer NSIS/MSI tetap mengompresi .exe.
+opt-level = "s"
+lto = "off"
+codegen-units = 64
+incremental = true
 panic = "abort"
 strip = "symbols"
+
+# `tauri::generate_context!()` menjalankan kompresi Brotli atas seluruh folder
+# `out/` (>20 MB termasuk model wajah) di dalam proc-macro. Tanpa override ini,
+# Cargo mengompilasi dependensi proc-macro di `opt-level = 0`, sehingga
+# kompilasi `main.rs` saja bisa menyita ~15 menit.
+[profile.release.package.brotli]
+opt-level = 3
+
+[profile.release-dist]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+incremental = false
+strip = true
+debug = 0
+panic = "abort"
+
+[profile.release-dist.package.brotli]
+opt-level = 3

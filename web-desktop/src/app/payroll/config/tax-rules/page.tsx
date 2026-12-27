@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { KartuKonstantaPajak } from "@/components/payroll/KonstantaPajak";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
@@ -21,6 +21,7 @@ import {
   type TaxRuleRow,
 } from "@/lib/gateways/payroll";
 import { syncNow } from "@/lib/gateways/sync-status";
+import { useConfirmDialog } from "@/lib/hooks/useConfirmDialog";
 import { useHydrated } from "@/lib/hooks/useHydrated";
 import { tanggalTampil } from "@/lib/validations/tutup-buku";
 
@@ -32,6 +33,8 @@ const IDR = new Intl.NumberFormat("id-ID", {
 
 export default function TaxRulesPage() {
   const isHydrated = useHydrated();
+  const isSubmittingRef = useRef(false);
+  const { konfirmasi, dialogKonfirmasi } = useConfirmDialog();
   const router = useRouter();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
 
@@ -97,7 +100,7 @@ export default function TaxRulesPage() {
     try {
       await syncNow();
     } catch {
-      // Ignore
+      // Sinkronisasi latar belakang gagal saat offline: tetap muat ulang data lokal.
     } finally {
       await loadRules();
       setIsSyncing(false);
@@ -128,7 +131,18 @@ export default function TaxRulesPage() {
   };
 
   const handleDelete = async (id: string, label: string) => {
-    if (!confirm(`Hapus lapisan tarif pajak "${label}"?`)) return;
+    if (isSubmittingRef.current) return;
+    if (
+      !(await konfirmasi({
+        title: "Hapus lapisan pajak?",
+        description: `Hapus lapisan tarif pajak "${label}"?`,
+        confirmLabel: "Hapus",
+        tone: "danger",
+      }))
+    ) {
+      return;
+    }
+    isSubmittingRef.current = true;
     setSaving(true);
     setFeedback(null);
     try {
@@ -145,39 +159,42 @@ export default function TaxRulesPage() {
           err instanceof Error ? err.message : "Gagal menghapus lapisan pajak.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setSaving(false);
     }
   };
 
   const handleSaveModal = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
     if (!editingRule) return;
-    const lanjut = await konfirmasiData([
-      {
-        label: "Kategori",
-        nilai: labelTaxCategory(editingRule.category ?? ""),
-      },
-      {
-        label: "Batas bawah",
-        nilai: IDR.format(Number(editingRule.bracket_min ?? 0)),
-      },
-      {
-        label: "Batas atas",
-        nilai:
-          editingRule.bracket_max == null
-            ? "Tanpa batas"
-            : IDR.format(editingRule.bracket_max),
-      },
-      { label: "Tarif", nilai: `${editingRule.rate_percentage ?? 0}%` },
-      {
-        label: "Berlaku mulai",
-        nilai: tanggalTampil(editingRule.effective_date ?? ""),
-      },
-    ]);
-    if (!lanjut) return;
-    setSaving(true);
-    setFeedback(null);
+    isSubmittingRef.current = true;
     try {
+      const lanjut = await konfirmasiData([
+        {
+          label: "Kategori",
+          nilai: labelTaxCategory(editingRule.category ?? ""),
+        },
+        {
+          label: "Batas bawah",
+          nilai: IDR.format(Number(editingRule.bracket_min ?? 0)),
+        },
+        {
+          label: "Batas atas",
+          nilai:
+            editingRule.bracket_max == null
+              ? "Tanpa batas"
+              : IDR.format(editingRule.bracket_max),
+        },
+        { label: "Tarif", nilai: `${editingRule.rate_percentage ?? 0}%` },
+        {
+          label: "Berlaku mulai",
+          nilai: tanggalTampil(editingRule.effective_date ?? ""),
+        },
+      ]);
+      if (!lanjut) return;
+      setSaving(true);
+      setFeedback(null);
       await saveTaxRule(editingRule);
       setModalOpen(false);
       setEditingRule(null);
@@ -193,6 +210,7 @@ export default function TaxRulesPage() {
           err instanceof Error ? err.message : "Gagal menyimpan tarif pajak.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setSaving(false);
     }
   };
@@ -607,6 +625,7 @@ export default function TaxRulesPage() {
             </form>
           </Modal>
         ) : null}
+        {dialogKonfirmasi}
       </div>
     </AppShell>
   );

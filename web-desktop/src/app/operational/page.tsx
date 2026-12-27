@@ -14,6 +14,7 @@ import { PilihPersonil } from "@/components/operational/PilihPersonil";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
 import { Icon } from "@/components/ui/Icon";
 import { konfirmasiData } from "@/components/ui/KonfirmasiData";
+import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PilihCari } from "@/components/ui/PilihCari";
 import { TabBar } from "@/components/ui/TabBar";
@@ -572,33 +573,19 @@ export default function OperationalPage() {
 
       {/* Konfirmasi koreksi: timpa koreksi lama dan/atau banyak karyawan */}
       {confirmKoreksi ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-md rounded-2xl border border-amber-500/40 bg-slate-900 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3 text-amber-400">
-              <Icon name="alert" className="size-6 shrink-0" />
-              <h3 className="text-base font-bold text-white">
-                {confirmKoreksi.ids.length > 1
-                  ? `Simpan koreksi untuk ${confirmKoreksi.ids.length} karyawan?`
-                  : "Konfirmasi Timpa Koreksi"}
-              </h3>
-            </div>
-            <p className="text-sm text-slate-300">
-              {correction.jenis_koreksi} pada tanggal{" "}
-              <strong className="text-white">{correction.tanggal}</strong> untuk{" "}
-              {confirmKoreksi.ids.length} karyawan.
-            </p>
-            {confirmKoreksi.sudahAda.length > 0 ? (
-              <p className="text-xs text-amber-300/90 bg-amber-950/40 border border-amber-800/40 p-2.5 rounded-xl">
-                {confirmKoreksi.sudahAda.length} karyawan sudah punya koreksi
-                pada tanggal ini:{" "}
-                {confirmKoreksi.sudahAda.slice(0, 5).join(", ")}
-                {confirmKoreksi.sudahAda.length > 5
-                  ? `, dan ${confirmKoreksi.sudahAda.length - 5} lainnya`
-                  : ""}
-                . Koreksi baru memperbarui absensi mereka pada tanggal itu.
-              </p>
-            ) : null}
-            <div className="flex justify-end gap-3 pt-2">
+        <Modal
+          isOpen
+          onClose={() => setConfirmKoreksi(null)}
+          title={
+            confirmKoreksi.ids.length > 1
+              ? `Simpan koreksi untuk ${confirmKoreksi.ids.length} karyawan?`
+              : "Konfirmasi Timpa Koreksi"
+          }
+          titleId="operational-koreksi-confirm-title"
+          maxWidth="max-w-md"
+          className="border-amber-500/40"
+          footer={
+            <div className="flex w-full justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setConfirmKoreksi(null)}
@@ -619,8 +606,30 @@ export default function OperationalPage() {
                 Ya, Simpan Koreksi
               </button>
             </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 text-amber-400">
+              <Icon name="alert" className="size-6 shrink-0" />
+              <p className="text-sm text-slate-300">
+                {correction.jenis_koreksi} pada tanggal{" "}
+                <strong className="text-white">{correction.tanggal}</strong>{" "}
+                untuk {confirmKoreksi.ids.length} karyawan.
+              </p>
+            </div>
+            {confirmKoreksi.sudahAda.length > 0 ? (
+              <p className="text-xs text-amber-300/90 bg-amber-950/40 border border-amber-800/40 p-2.5 rounded-xl">
+                {confirmKoreksi.sudahAda.length} karyawan sudah punya koreksi
+                pada tanggal ini:{" "}
+                {confirmKoreksi.sudahAda.slice(0, 5).join(", ")}
+                {confirmKoreksi.sudahAda.length > 5
+                  ? `, dan ${confirmKoreksi.sudahAda.length - 5} lainnya`
+                  : ""}
+                . Koreksi baru memperbarui absensi mereka pada tanggal itu.
+              </p>
+            ) : null}
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       <TabBar
@@ -1434,37 +1443,22 @@ export default function OperationalPage() {
 
       {/* Modal Konfirmasi Hapus Riwayat */}
       {deleteConfirm ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md rounded-3xl border border-rose-800/60 bg-slate-900 p-6 shadow-2xl space-y-4">
-            <div className="border-b border-slate-800 pb-3 flex items-center gap-3 text-rose-400">
-              <div className="w-10 h-10 rounded-2xl bg-rose-950/80 border border-rose-800 flex items-center justify-center text-xl shrink-0">
-                <Icon name="alert" className="size-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-white">
-                  Konfirmasi Hapus{" "}
-                  {deleteConfirm.type === "import"
-                    ? "Import Manual"
-                    : deleteConfirm.type === "backup"
-                      ? "Penugasan Backup"
-                      : "Koreksi"}
-                </h3>
-                <p className="text-xs text-rose-300 mt-0.5 font-mono">
-                  {deleteConfirm.title}
-                </p>
-              </div>
-            </div>
-
-            <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800 text-xs font-mono text-slate-300 space-y-1">
-              <p>{deleteConfirm.subtitle}</p>
-              <p className="text-amber-400 text-[11px] pt-1">
-                {deleteConfirm.type === "backup"
-                  ? "Menghapus data penugasan backup akan menghapus riwayat penugasan ini secara permanen dan menyelaraskan kembali status backup karyawan jika tidak ada penugasan aktif lainnya."
-                  : `Menghapus ${deleteConfirm.type === "import" ? "rekaman import" : "koreksi"} akan membatalkan efeknya pada absensi harian dan mencatat jejak audit operator.`}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <Modal
+          isOpen
+          onClose={() => setDeleteConfirm(null)}
+          title={`Konfirmasi Hapus ${
+            deleteConfirm.type === "import"
+              ? "Import Manual"
+              : deleteConfirm.type === "backup"
+                ? "Penugasan Backup"
+                : "Koreksi"
+          }`}
+          titleId="operational-delete-confirm-title"
+          subtitle={deleteConfirm.title}
+          maxWidth="max-w-md"
+          className="border-rose-800/60"
+          footer={
+            <div className="flex w-full items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={busy}
@@ -1499,8 +1493,28 @@ export default function OperationalPage() {
                 )}
               </button>
             </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 text-rose-400">
+              <div className="w-10 h-10 rounded-2xl bg-rose-950/80 border border-rose-800 flex items-center justify-center text-xl shrink-0">
+                <Icon name="alert" className="size-5" />
+              </div>
+              <p className="text-xs text-rose-300 font-mono">
+                {deleteConfirm.title}
+              </p>
+            </div>
+
+            <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800 text-xs font-mono text-slate-300 space-y-1">
+              <p>{deleteConfirm.subtitle}</p>
+              <p className="text-amber-400 text-[11px] pt-1">
+                {deleteConfirm.type === "backup"
+                  ? "Menghapus data penugasan backup akan menghapus riwayat penugasan ini secara permanen dan menyelaraskan kembali status backup karyawan jika tidak ada penugasan aktif lainnya."
+                  : `Menghapus ${deleteConfirm.type === "import" ? "rekaman import" : "koreksi"} akan membatalkan efeknya pada absensi harian dan mencatat jejak audit operator.`}
+              </p>
+            </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </AppShell>
   );

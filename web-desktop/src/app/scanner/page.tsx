@@ -720,13 +720,21 @@ export default function ScannerPage() {
       {/* Penahanan scan untuk foto wajah + latar. Panel ini menutupi layar
           supaya jelas bahwa absensi BELUM terkirim sampai fotonya diambil. */}
       {pendingScan ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="scanner-face-verify-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4"
+        >
           <div className="w-full max-w-md space-y-4 rounded-3xl border border-white/10 bg-slate-900 p-5">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
                 QR terbaca — absensi ditahan
               </p>
-              <h2 className="mt-1 text-lg font-black text-white">
+              <h2
+                id="scanner-face-verify-title"
+                className="mt-1 text-lg font-black text-white"
+              >
                 Ambil foto wajah &amp; latar
               </h2>
               <p className="mt-1 text-xs leading-5 text-slate-400">
@@ -913,6 +921,7 @@ export default function ScannerPage() {
                   {/* Camera Device Selector if multiple cameras exist */}
                   {cameraDevices.length > 1 ? (
                     <select
+                      aria-label="Pilih kamera pemindai"
                       value={selectedDeviceId}
                       onChange={(e) => {
                         setSelectedDeviceId(e.target.value);

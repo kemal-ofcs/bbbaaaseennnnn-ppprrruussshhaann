@@ -316,7 +316,7 @@ sudah tahu jawabannya.
 ## 12. Urutan Kanonik Doc Comments dan Atribut `#[tauri::command]` (Anti-Regex Audit Failure)
 
 ### Analisis Parser Skrip Audit:
-Skrip `.agents/skills/absensi-sppg-rules/scripts/audit-sync-contract.ts` memeriksa pendaftaran seluruh command Tauri menggunakan pencocokan pola regex AST:
+Skrip `scripts/audit-sync-contract.ts` memeriksa pendaftaran seluruh command Tauri menggunakan pencocokan pola regex AST:
 ```typescript
 source.matchAll(/#\[tauri::command\][\s\S]{0,200}?\bfn\s+([a-z_][a-z0-9_]*)/g)
 ```

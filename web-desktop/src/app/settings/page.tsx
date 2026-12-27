@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import type { ChangeEvent, FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { DatabaseBackupCard } from "@/components/DatabaseBackupCard";
 import { LicenseCard } from "@/components/license/LicenseCard";
@@ -85,6 +85,7 @@ import {
 import { syncAppLogoCache, useAppLogo } from "@/lib/hooks/useAppLogo";
 import { syncAppNameCache, useAppName } from "@/lib/hooks/useAppName";
 import { syncCompanyNameCache } from "@/lib/hooks/useCompanyName";
+import { useConfirmDialog } from "@/lib/hooks/useConfirmDialog";
 import { useHydrated } from "@/lib/hooks/useHydrated";
 import { useLicenseStatus } from "@/lib/hooks/useLicenseStatus";
 import { useOnlineStatus } from "@/lib/hooks/useOnlineStatus";
@@ -162,6 +163,8 @@ function readTabFromUrl(): SettingsTab {
 }
 
 export default function SettingsPage() {
+  const isSubmittingRef = useRef(false);
+  const { konfirmasi, dialogKonfirmasi } = useConfirmDialog();
   const isHydrated = useHydrated();
   const isOnline = useOnlineStatus();
   const logoUrl = useAppLogo();
@@ -403,6 +406,8 @@ export default function SettingsPage() {
   }, [isHydrated, isAuthenticated]);
 
   const handleAutoAlfaToggle = async (enabled: boolean) => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setAutoAlfaBusy(true);
     try {
       await saveAutoAlfaSetting(enabled);
@@ -420,6 +425,7 @@ export default function SettingsPage() {
             : "Gagal menyimpan pengaturan Auto Alfa.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setAutoAlfaBusy(false);
     }
   };
@@ -550,6 +556,8 @@ export default function SettingsPage() {
   };
 
   const clearFailed = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setSyncBusy(true);
     try {
       const status = await clearFailedSync();
@@ -568,6 +576,7 @@ export default function SettingsPage() {
             : "Gagal membersihkan antrean gagal.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setSyncBusy(false);
     }
   };
@@ -645,6 +654,8 @@ export default function SettingsPage() {
       },
     ]);
     if (!lanjut) return;
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setTursoBusy(true);
     try {
       await saveTursoConfig(
@@ -678,6 +689,7 @@ export default function SettingsPage() {
             : "Gagal menyimpan konfigurasi database cloud Turso.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setTursoBusy(false);
     }
   };
@@ -719,13 +731,19 @@ export default function SettingsPage() {
   };
 
   const handleTursoClear = async () => {
+    if (isSubmittingRef.current) return;
     if (
-      !confirm(
-        "Apakah Anda yakin ingin menghapus konfigurasi database cloud Turso dari perangkat ini?",
-      )
+      !(await konfirmasi({
+        title: "Hapus konfigurasi database?",
+        description:
+          "Apakah Anda yakin ingin menghapus konfigurasi database cloud Turso dari perangkat ini?",
+        confirmLabel: "Hapus",
+        tone: "danger",
+      }))
     ) {
       return;
     }
+    isSubmittingRef.current = true;
     setTursoBusy(true);
     try {
       await clearTursoConfig();
@@ -748,6 +766,7 @@ export default function SettingsPage() {
             : "Gagal mereset konfigurasi database cloud.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setTursoBusy(false);
     }
   };
@@ -777,6 +796,8 @@ export default function SettingsPage() {
     // Logo disimpan ke `company_profile.logo_url` supaya ikut outbox dan
     // tersebar ke cloud, Desktop lain, dan Mobile. Sebelumnya logo hanya
     // ditulis ke localStorage perangkat ini sehingga tidak pernah tersinkron.
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setLogoBusy(true);
     try {
       const optimized = await optimizeImageFile(file, {
@@ -805,12 +826,15 @@ export default function SettingsPage() {
             : "Logo tidak dapat disimpan. Silakan coba file lain.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setLogoBusy(false);
       event.target.value = "";
     }
   };
 
   const handleResetLogo = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setLogoBusy(true);
     try {
       const updated = await updateCompanyProfile({
@@ -833,6 +857,7 @@ export default function SettingsPage() {
             : "Gagal mengembalikan logo ke default.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setLogoBusy(false);
     }
   };
@@ -1033,6 +1058,8 @@ export default function SettingsPage() {
       },
     ]);
     if (!lanjut) return;
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setIpAllowlistBusy(true);
     try {
       const saved = await saveScanSecurity({
@@ -1069,6 +1096,7 @@ export default function SettingsPage() {
             : "Pengaturan keamanan absensi gagal disimpan.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setIpAllowlistBusy(false);
     }
   };
@@ -1089,6 +1117,8 @@ export default function SettingsPage() {
       { label: "Radius", nilai: `${geofence.radiusMeter} meter` },
     ]);
     if (!lanjut) return;
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setGeofenceBusy(true);
     try {
       setGeofence(await saveGeofenceSettings(geofence));
@@ -1107,6 +1137,7 @@ export default function SettingsPage() {
             : "Pengaturan geofencing gagal disimpan.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setGeofenceBusy(false);
     }
   };
@@ -1133,6 +1164,8 @@ export default function SettingsPage() {
       },
     ]);
     if (!lanjut) return;
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setScannerSafetyBusy(true);
     try {
       setScannerSafety(await saveScannerSafetySettings(scannerSafety));
@@ -1150,6 +1183,7 @@ export default function SettingsPage() {
             : "Pengaturan keamanan scanner gagal disimpan.",
       });
     } finally {
+      isSubmittingRef.current = false;
       setScannerSafetyBusy(false);
     }
   };
@@ -2235,6 +2269,7 @@ export default function SettingsPage() {
                       </StatusBadge>
                     </div>
                     <textarea
+                      aria-label="Daftar alamat IP yang diizinkan"
                       value={ipAllowlistDraft}
                       onChange={(event) =>
                         setIpAllowlistDraft(event.target.value)
@@ -2378,6 +2413,7 @@ export default function SettingsPage() {
                   <span>Radius maksimal (meter)</span>
                   <input
                     type="number"
+                    aria-label="Radius maksimal geofence dalam meter"
                     min={10}
                     max={10_000}
                     step={1}
@@ -3070,6 +3106,7 @@ export default function SettingsPage() {
           </div>
         </Modal>
       ) : null}
+      {dialogKonfirmasi}
     </AppShell>
   );
 }

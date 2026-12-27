@@ -573,7 +573,10 @@ describe("penyimpanan dan gerbang", () => {
 
     process.env.KOS_LICENSE_ENFORCED = "1";
     const { instanceCode } = await loadLicenseContext(client);
-    const lic1 = withChanges({ id: "LIS-2026-0001", instance_web: instanceCode });
+    const lic1 = withChanges({
+      id: "LIS-2026-0001",
+      instance_web: instanceCode,
+    });
     await storeLicense(client, lic1, UJI.publicKeyHex);
 
     const dirWarn = signDir({
@@ -626,7 +629,10 @@ describe("penyimpanan dan gerbang", () => {
     expect(failRes.synced).toBe(false);
     expect(failRes.status.state).toBe("read_only");
 
-    const lic2 = withChanges({ id: "LIS-2026-0002", instance_web: instanceCode });
+    const lic2 = withChanges({
+      id: "LIS-2026-0002",
+      instance_web: instanceCode,
+    });
     const pullRes = await checkLicenseOnlineWeb(client, request(), {
       ...UJI,
       serverUrl: "https://lisensi.example.com",
