@@ -1778,6 +1778,42 @@ impl TursoClient {
                 "CREATE INDEX IF NOT EXISTS idx_notifikasi_telegram_status ON notifikasi_telegram(status, created_at);",
                 vec![],
             ),
+            // ── v51: penguatan keamanan lanjutan (cloud-only) ──
+            // Daftar akun jebakan Canary dan log kejadian keamanan append-only.
+            // Tidak pernah masuk SNAPSHOT_TABLES / storage.rs.
+            Statement::new(
+                r#"CREATE TABLE IF NOT EXISTS app_security_canary (
+                    username_norm TEXT PRIMARY KEY,
+                    catatan TEXT NOT NULL DEFAULT '',
+                    aktif INTEGER NOT NULL DEFAULT 1,
+                    dibuat_oleh TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );"#,
+                vec![],
+            ),
+            Statement::new(
+                r#"CREATE TABLE IF NOT EXISTS keamanan_log_kejadian (
+                    id_kejadian TEXT PRIMARY KEY,
+                    jenis TEXT NOT NULL,
+                    tingkat TEXT NOT NULL,
+                    username_target TEXT NOT NULL DEFAULT '',
+                    pelaku TEXT NOT NULL DEFAULT '',
+                    ip_klien TEXT NOT NULL DEFAULT '',
+                    perangkat TEXT NOT NULL DEFAULT '',
+                    jalur TEXT NOT NULL DEFAULT '',
+                    ringkasan TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );"#,
+                vec![],
+            ),
+            Statement::new(
+                "CREATE INDEX IF NOT EXISTS idx_keamanan_log_created_at ON keamanan_log_kejadian(created_at DESC);",
+                vec![],
+            ),
+            Statement::new(
+                "CREATE INDEX IF NOT EXISTS idx_keamanan_log_jenis_waktu ON keamanan_log_kejadian(jenis, created_at DESC);",
+                vec![],
+            ),
             // Perjalanan driver / surat jalan (v34). WAJIB identik dengan
             // `storage.rs` dan `db-migrations.ts`. Foto `drv_laporan_foto` di
             // luar snapshot, pola `absensi_foto`.
@@ -4735,6 +4771,17 @@ impl TursoClient {
             vec![],
         )
         .await?;
+        // v51: Penguatan keamanan lanjutan (cloud-only Canary & log kejadian).
+        self.query_one(
+            "INSERT OR IGNORE INTO schema_migration (version, name, applied_at) VALUES (51, 'security-hardening-v1', datetime('now'));",
+            vec![],
+        )
+        .await?;
+        self.query_one(
+            "INSERT OR IGNORE INTO schema_migration (version, name, applied_at) VALUES (-2048, 'security-hardening-v1', datetime('now'));",
+            vec![],
+        )
+        .await?;
 
         Ok(())
     }
@@ -5013,7 +5060,7 @@ impl TursoClient {
                 // Sentinel WAJIB dinaikkan setiap kali ensure_schema menambah
                 // tabel atau kolom — nilainya di sini dan pada INSERT di atas
                 // harus selalu sama.
-                "SELECT COUNT(*) AS total FROM schema_migration WHERE version = -2047;",
+                "SELECT COUNT(*) AS total FROM schema_migration WHERE version = -2048;",
                 vec![],
             )
             .await
@@ -5511,6 +5558,48 @@ impl TursoClient {
     ) -> Result<OperatorUser, CommandError> {
         self.ensure_schema_current().await?;
         let id_clean = identifier.trim();
+        if super::keamanan_canary::is_canary_username(self, id_clean).await {
+            let username_norm = super::keamanan_canary::normalisasi_username_canary(id_clean);
+            let _ = verify_password(password, dummy_password_hash());
+            let jalur = if cfg!(target_os = "android") {
+                "mobile_login"
+            } else {
+                "desktop_login"
+            };
+            let ts = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs().to_string())
+                .unwrap_or_default();
+            eprintln!(
+                "{}",
+                super::keamanan_canary::format_log_keamanan_json(
+                    "SECURITY_CANARY",
+                    "",
+                    jalur,
+                    &username_norm,
+                    &ts
+                )
+            );
+            super::keamanan_canary::catat_kejadian_keamanan(
+                self,
+                super::keamanan_canary::InputKejadianKeamanan {
+                    id_kejadian: None,
+                    jenis: "keamanan_canary",
+                    tingkat: "kritis",
+                    username_target: &username_norm,
+                    pelaku: "",
+                    ip_klien: "",
+                    perangkat: "",
+                    jalur,
+                    ringkasan: "Percobaan login ke akun jebakan (Canary).",
+                },
+            )
+            .await;
+            return Err(CommandError::new(
+                "LOGIN_REJECTED",
+                "Username atau password tidak sesuai.",
+            ));
+        }
         let sql = r#"
             SELECT
                 m.id, m.kode_operator, m.nama_operator, m.username, m.password_hash,
@@ -6526,6 +6615,7 @@ impl TursoClient {
             ));
         }
         validate_operator_contact(&email, &no_hp)?;
+        super::keamanan_canary::assert_not_canary_username(self, username).await?;
         let id_karyawan = draft
             .get("id_karyawan")
             .and_then(Value::as_str)
@@ -6683,6 +6773,9 @@ impl TursoClient {
                     "Operator tidak dapat dinaikkan menjadi Superadmin.",
                 ));
             }
+        }
+        if let Some(u) = draft.get("username").and_then(Value::as_str) {
+            super::keamanan_canary::assert_not_canary_username(self, u).await?;
         }
         let mut updates = Vec::new();
         let mut args = Vec::new();
@@ -10683,6 +10776,33 @@ impl TursoClient {
 
     pub async fn password_reset_lookup(&self, identifier: &str) -> Result<Value, CommandError> {
         self.ensure_schema_current().await?;
+        if super::keamanan_canary::is_canary_username(self, identifier).await {
+            let username_norm = super::keamanan_canary::normalisasi_username_canary(identifier);
+            let _ = verify_password("canary-reset", dummy_password_hash());
+            let jalur = if cfg!(target_os = "android") {
+                "mobile_login"
+            } else {
+                "desktop_login"
+            };
+            super::keamanan_canary::catat_kejadian_keamanan(
+                self,
+                super::keamanan_canary::InputKejadianKeamanan {
+                    id_kejadian: None,
+                    jenis: "keamanan_canary",
+                    tingkat: "kritis",
+                    username_target: &username_norm,
+                    pelaku: "",
+                    ip_klien: "",
+                    perangkat: "",
+                    jalur,
+                    ringkasan: "Percobaan lupa password (lookup) ke akun jebakan (Canary).",
+                },
+            )
+            .await;
+            return Err(reset_error(
+                "Akun dengan username atau email tersebut tidak ditemukan.",
+            ));
+        }
         let row = Self::require_recoverable(self.find_reset_operator(identifier).await?)?;
         let text = |key: &str| {
             row.get(key)
@@ -10708,6 +10828,33 @@ impl TursoClient {
         confirmation: &str,
     ) -> Result<Value, CommandError> {
         self.ensure_schema_current().await?;
+        if super::keamanan_canary::is_canary_username(self, identifier).await {
+            let username_norm = super::keamanan_canary::normalisasi_username_canary(identifier);
+            let _ = verify_password("canary-reset", dummy_password_hash());
+            let jalur = if cfg!(target_os = "android") {
+                "mobile_login"
+            } else {
+                "desktop_login"
+            };
+            super::keamanan_canary::catat_kejadian_keamanan(
+                self,
+                super::keamanan_canary::InputKejadianKeamanan {
+                    id_kejadian: None,
+                    jenis: "keamanan_canary",
+                    tingkat: "kritis",
+                    username_target: &username_norm,
+                    pelaku: "",
+                    ip_klien: "",
+                    perangkat: "",
+                    jalur,
+                    ringkasan: "Percobaan lupa password (confirm) ke akun jebakan (Canary).",
+                },
+            )
+            .await;
+            return Err(reset_error(
+                "Akun dengan username atau email tersebut tidak ditemukan.",
+            ));
+        }
         let row = Self::require_recoverable(self.find_reset_operator(identifier).await?)?;
         let operator_id = row.get("id").and_then(Value::as_i64).unwrap_or(0);
         let confirmed = self.find_reset_operator(confirmation).await?;
@@ -10971,6 +11118,34 @@ impl TursoClient {
             return Err(CommandError::new(
                 "RECOVERY_REJECTED",
                 "Kode pemulihan wajib diisi.",
+            ));
+        }
+        if super::keamanan_canary::is_canary_username(self, identifier).await {
+            let username_norm = super::keamanan_canary::normalisasi_username_canary(identifier);
+            let _ = verify_password("canary-reset", dummy_password_hash());
+            let jalur = if cfg!(target_os = "android") {
+                "mobile_login"
+            } else {
+                "desktop_login"
+            };
+            super::keamanan_canary::catat_kejadian_keamanan(
+                self,
+                super::keamanan_canary::InputKejadianKeamanan {
+                    id_kejadian: None,
+                    jenis: "keamanan_canary",
+                    tingkat: "kritis",
+                    username_target: &username_norm,
+                    pelaku: "",
+                    ip_klien: "",
+                    perangkat: "",
+                    jalur,
+                    ringkasan: "Percobaan pemulihan kode ke akun jebakan (Canary).",
+                },
+            )
+            .await;
+            return Err(CommandError::new(
+                "RECOVERY_REJECTED",
+                "Kode pemulihan tidak sesuai, atau sudah pernah dipakai.",
             ));
         }
 
@@ -12455,6 +12630,11 @@ fn validate_bootstrap_draft(draft: &BootstrapSuperadminDraft) -> Result<(), Comm
     Ok(())
 }
 
+fn dummy_password_hash() -> &'static str {
+    static DUMMY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DUMMY.get_or_init(|| hash_password_pbkdf2("InvalidLoginPassword2026"))
+}
+
 pub fn verify_password(password: &str, stored_hash: &str) -> bool {
     if stored_hash.is_empty() {
         return false;
@@ -13157,7 +13337,7 @@ mod tests {
                      DROP TABLE drv_upah_bayar_baris;
                      DROP TRIGGER IF EXISTS trg_jejak_drv_laporan_upd; DROP TRIGGER IF EXISTS trg_jejak_drv_laporan_del; DROP TRIGGER IF EXISTS trg_append_only_drv_laporan_upd; DROP TRIGGER IF EXISTS trg_append_only_drv_laporan_del;
                      ALTER TABLE drv_laporan DROP COLUMN lokasi_palsu;
-                     DELETE FROM schema_migration WHERE version IN (35, 36, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (35, 36, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -13201,7 +13381,7 @@ mod tests {
                      ALTER TABLE hr_pengajuan DROP COLUMN id_shift_asal;
                      ALTER TABLE hr_pengajuan DROP COLUMN id_shift_tukar;
                      DELETE FROM hr_jenis_pengajuan WHERE id_jenis IN ('jns-lembur', 'jns-tukar-shift', 'jns-dinas-luar');
-                     DELETE FROM schema_migration WHERE version IN (38, 39, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (38, 39, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -13247,7 +13427,7 @@ mod tests {
                      ALTER TABLE hr_pengajuan_keputusan DROP COLUMN nominal_disetujui;
                      DELETE FROM hr_jenis_pengajuan WHERE kelompok = 'Reimburse';
                      DELETE FROM keu_akun WHERE id_akun = 'akun-beban-reimburse';
-                     DELETE FROM schema_migration WHERE version IN (39, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (39, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -13398,7 +13578,7 @@ mod tests {
                      DROP TABLE hr_keluar_alasan;
                      DROP TRIGGER IF EXISTS trg_jejak_master_data_upd; DROP TRIGGER IF EXISTS trg_jejak_master_data_del; DROP TRIGGER IF EXISTS trg_append_only_master_data_upd; DROP TRIGGER IF EXISTS trg_append_only_master_data_del;
                      ALTER TABLE master_data DROP COLUMN id_keluar;
-                     DELETE FROM schema_migration WHERE version IN (40, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (40, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -13629,7 +13809,7 @@ mod tests {
                     "DROP TABLE hr_kinerja_template; DROP TABLE hr_kinerja_aspek;
                      DROP TABLE hr_kinerja_jabatan; DROP TABLE hr_kinerja_penilaian;
                      DROP TABLE hr_kinerja_nilai; DROP TABLE hr_kinerja_keputusan;
-                     DELETE FROM schema_migration WHERE version IN (41, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (41, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -13677,7 +13857,7 @@ mod tests {
                 .execute_batch(
                     "DROP TABLE hr_lowongan; DROP TABLE hr_pelamar; DROP TABLE hr_pelamar_tahap;
                      DROP TABLE hr_pelamar_berkas; DROP TABLE hr_pelatihan; DROP TABLE hr_pelatihan_peserta;
-                     DELETE FROM schema_migration WHERE version IN (42, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (42, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -13727,7 +13907,7 @@ mod tests {
                      ALTER TABLE hr_pelatihan DROP COLUMN id_rencana;
                      INSERT INTO hr_pelatihan (id_pelatihan, nama, tanggal_mulai, tanggal_selesai, biaya, dicatat_oleh)
                        VALUES ('plt-lama', 'K3 Dasar', '2026-03-02', '2026-03-03', 1500000, 'hrd');
-                     DELETE FROM schema_migration WHERE version IN (43, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (43, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -13779,7 +13959,7 @@ mod tests {
             connection
                 .execute_batch(
                     "DROP TABLE app_bank; DROP TABLE app_bank_rekening; DROP TABLE app_bank_format;
-                     DELETE FROM schema_migration WHERE version IN (44, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (44, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -13808,7 +13988,7 @@ mod tests {
             connection
                 .execute_batch(
                     "UPDATE app_bank SET nama = 'Bank BCA', kode = NULL WHERE id_bank = 'bnk-014';
-                     DELETE FROM schema_migration WHERE version IN (44, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (44, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("sunting bank bawaan");
             client.ensure_schema_current().await.expect("skema dijalankan ulang");
@@ -13864,7 +14044,7 @@ mod tests {
                        VALUES ('bpjs-jht-emp', 'JHT_EMP', 'JHT Karyawan', 2.0, NULL, '2024-01-01');
                      DROP TRIGGER IF EXISTS trg_jejak_payroll_components_upd; DROP TRIGGER IF EXISTS trg_jejak_payroll_components_del; DROP TRIGGER IF EXISTS trg_append_only_payroll_components_upd; DROP TRIGGER IF EXISTS trg_append_only_payroll_components_del;
                      ALTER TABLE payroll_components DROP COLUMN dasar_bpjs;
-                     DELETE FROM schema_migration WHERE version IN (45, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (45, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -13980,7 +14160,7 @@ mod tests {
                      ALTER TABLE payroll_components DROP COLUMN basis_persen;
                      DROP TRIGGER IF EXISTS trg_jejak_master_data_upd; DROP TRIGGER IF EXISTS trg_jejak_master_data_del; DROP TRIGGER IF EXISTS trg_append_only_master_data_upd; DROP TRIGGER IF EXISTS trg_append_only_master_data_del;
                      ALTER TABLE master_data DROP COLUMN created_at;
-                     DELETE FROM schema_migration WHERE version IN (48, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (48, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database v47");
 
@@ -14083,7 +14263,7 @@ mod tests {
                      ALTER TABLE master_data DROP COLUMN id_divisi;
                      ALTER TABLE master_data DROP COLUMN id_jabatan;
                      ALTER TABLE master_data DROP COLUMN id_atasan;
-                     DELETE FROM schema_migration WHERE version IN (36, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);
+                     DELETE FROM schema_migration WHERE version IN (36, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);
                      INSERT INTO master_data (id_unik, kode_karyawan, nama, divisi, jabatan_status, id_shift) VALUES
                        ('K1', 'K1', 'Ana', 'Gudang', 'Staff', 1),
                        ('K2', 'K2', 'Budi', ' gudang ', '-', 1);
@@ -14156,7 +14336,7 @@ mod tests {
                 .execute_batch(
                     "DROP TABLE personil_wajah;
                      ALTER TABLE absensi_foto DROP COLUMN wajah_vonis;
-                     DELETE FROM schema_migration WHERE version IN (-2015, -2016, -2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (-2015, -2016, -2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -14196,7 +14376,7 @@ mod tests {
                      DROP TABLE inventory_barang;
                      DROP TABLE inventory_mutasi;
                      DROP TABLE inventory_unit;
-                     DELETE FROM schema_migration WHERE version IN (-2016, -2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (-2016, -2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -14235,7 +14415,7 @@ mod tests {
                     "DROP TABLE keu_akun;
                      DROP TABLE keu_jurnal;
                      DROP TABLE keu_jurnal_baris;
-                     DELETE FROM schema_migration WHERE version IN (-2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (-2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -14275,7 +14455,7 @@ mod tests {
                     "DROP TABLE keu_pinjaman;
                      DROP TABLE keu_pinjaman_mutasi;
                      DROP TABLE keu_pinjaman_tunda;
-                     DELETE FROM schema_migration WHERE version IN (-2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (-2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -14312,7 +14492,7 @@ mod tests {
             connection
                 .execute_batch(
                     "DROP TABLE keu_tutup_buku;
-                     DELETE FROM schema_migration WHERE version IN (-2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (-2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 
@@ -14350,7 +14530,7 @@ mod tests {
                     "ALTER TABLE tbl_shift DROP COLUMN hari_kerja;
                      INSERT INTO tbl_shift (kode_shift, nama_shift, jam_masuk, jam_pulang, jam_kerja_normal_menit)
                      VALUES (77, 'Lama', '07:00', '15:00', 480);
-                     DELETE FROM schema_migration WHERE version IN (-2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047);",
+                     DELETE FROM schema_migration WHERE version IN (-2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
                 )
                 .expect("siapkan database lama");
 

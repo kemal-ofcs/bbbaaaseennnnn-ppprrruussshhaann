@@ -13,6 +13,7 @@ import { AutoAlfaCard } from "@/components/settings/AutoAlfaCard";
 import { CompanyProfileCard } from "@/components/settings/CompanyProfileCard";
 import { DatabaseConfigCard } from "@/components/settings/DatabaseConfigCard";
 import { GeofenceSettingsCard } from "@/components/settings/GeofenceSettingsCard";
+import { PengamananCanaryCard } from "@/components/settings/PengamananCanaryCard";
 import { ScannerSafetyCard } from "@/components/settings/ScannerSafetyCard";
 import { ScanSecurityCard } from "@/components/settings/ScanSecurityCard";
 import { ThemeSettingsCard } from "@/components/ThemeSettingsCard";
@@ -160,6 +161,8 @@ export default function SettingsPage() {
         {user?.isSuperadmin && tursoProvider !== "local_file" ? (
           <PerangkatTerdaftarCard />
         ) : null}
+
+        {user?.isSuperadmin ? <PengamananCanaryCard /> : null}
 
         {/* Pusat Sinkronisasi Shortcut (izin sync.view) */}
         {canViewSync ? (

@@ -54,6 +54,7 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  productionBrowserSourceMaps: false,
   reactCompiler: !isFastExport,
 };
 

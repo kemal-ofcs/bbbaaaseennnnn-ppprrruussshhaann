@@ -45,6 +45,8 @@ hmac = "0.12"
 rust_decimal = { version = "1.36", features = ["serde-with-str", "maths"] }
 # Verifikasi tanda tangan Ed25519 lisensi offline (`license.rs`).
 ring = "0.17"
+# Samarkan string/byte sensitif compile-time agar tidak tampil mentah di biner.
+obfstr = "0.4"
 
 # MachineGuid Windows untuk kode perangkat lisensi saat `cargo test` di PC.
 [target.'cfg(windows)'.dependencies]

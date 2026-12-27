@@ -420,6 +420,9 @@ export const PROMOTION_EXCLUDED_TABLES: readonly string[] = [
   // Mode Database Lokal tidak melapor perangkat (`perangkat::tegakkan`), dan
   // pencabutan di server lama tidak berlaku untuk server tujuan.
   "perangkat_terdaftar",
+  // Daftar akun jebakan Canary dan log keamanan bersifat khusus server cloud.
+  "app_security_canary",
+  "keamanan_log_kejadian",
 ];
 
 export interface UniqueCollision {

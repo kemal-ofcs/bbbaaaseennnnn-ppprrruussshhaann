@@ -19,6 +19,7 @@ const {
   catatPengajuanHr,
   drainTelegram,
   getTelegramConfig,
+  kirimPesanInstanKeamanan,
   perhatianHr,
   perhatianHrPada,
   saveTelegramConfig,
@@ -1070,6 +1071,7 @@ describe("konfigurasi Telegram", () => {
       pimpinan: "",
       armada: "-444",
       hrd: "",
+      keamanan: "",
     },
     kirim: {
       pengajuan_baru: true,
@@ -1098,6 +1100,12 @@ describe("konfigurasi Telegram", () => {
       hr_lowongan_tutup: false,
       hr_pengajuan_baru: false,
       hr_pengajuan_diputus: false,
+      keamanan_canary: true,
+      keamanan_brute_force: true,
+      keamanan_login_superadmin: false,
+      keamanan_ubah_akses: false,
+      keamanan_perangkat: false,
+      keamanan_db_lisensi: false,
     },
   };
 
@@ -1145,6 +1153,7 @@ describe("konfigurasi Telegram", () => {
           pimpinan: "",
           armada: "",
           hrd: "",
+          keamanan: "",
         },
       }),
     ).rejects.toThrow("Id grup Inventaris tidak valid");
@@ -1436,5 +1445,53 @@ describe("kejadian HR fase 9", () => {
     for (const rahasia of ["ahasia", "8750", "Baik", "987654"]) {
       expect(semua).not.toContain(rahasia);
     }
+  });
+});
+
+describe("kirimPesanInstanKeamanan", () => {
+  test("id deterministik menolak duplikat dan galat menyamarkan token", async () => {
+    await aktifkan({
+      "grup:keamanan": "-100999",
+      "kirim:keamanan_canary": "1",
+    });
+
+    const pertama = await kirimPesanInstanKeamanan(client, {
+      idNotifikasi: "sec-keamanan_canary:abcd1234:100",
+      kejadian: "keamanan_canary",
+      isiPesan: "Alert Canary uji",
+    });
+    expect(pertama).toEqual({ diantrekan: true, terkirim: true });
+    expect(kiriman).toHaveLength(1);
+    expect(kiriman[0]?.body.chat_id).toBe("-100999");
+
+    const kedua = await kirimPesanInstanKeamanan(client, {
+      idNotifikasi: "sec-keamanan_canary:abcd1234:100",
+      kejadian: "keamanan_canary",
+      isiPesan: "Alert Canary uji",
+    });
+    expect(kedua).toEqual({ diantrekan: false, terkirim: false });
+    expect(kiriman).toHaveLength(1);
+
+    globalThis.fetch = (async () => {
+      throw new Error(
+        `network fail https://api.telegram.org/bot${TOKEN}/sendMessage`,
+      );
+    }) as unknown as typeof fetch;
+
+    const gagal = await kirimPesanInstanKeamanan(client, {
+      idNotifikasi: "sec-keamanan_canary:abcd1234:101",
+      kejadian: "keamanan_canary",
+      isiPesan: "Alert Canary gagal",
+    });
+    expect(gagal).toEqual({ diantrekan: true, terkirim: false });
+    const row = (
+      await client.execute({
+        sql: "SELECT status, klaim_oleh, last_error FROM notifikasi_telegram WHERE id_notifikasi = ?;",
+        args: ["sec-keamanan_canary:abcd1234:101"],
+      })
+    ).rows[0];
+    expect(String(row?.status)).toBe("Menunggu");
+    expect(row?.klaim_oleh).toBeNull();
+    expect(String(row?.last_error)).not.toContain(TOKEN);
   });
 });

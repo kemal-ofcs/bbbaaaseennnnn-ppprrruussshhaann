@@ -31,6 +31,8 @@ const filesToSync = [
   "tutup_buku.rs",
   // Notifikasi grup Telegram: SQL sumber dan isi pesan wajib identik dengan TS.
   "telegram.rs",
+  // Pengamanan akun jebakan Canary & log kejadian keamanan (v51).
+  "keamanan_canary.rs",
   // Perjalanan driver: status turunan, urutan laporan, dan tanda tinjau wajib
   // identik dengan Desktop dan TS, karena HP driver dan dispatcher membaca
   // laporan yang sama.

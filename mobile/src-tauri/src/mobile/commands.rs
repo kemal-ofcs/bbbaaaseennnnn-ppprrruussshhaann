@@ -175,13 +175,87 @@ pub async fn desktop_get_license_status(
 /// Pasang lisensi. Tanpa sesi hanya bila lisensi saat ini tidak aktif penuh
 /// (belum ada, tidak sah, perangkat tidak terdaftar, atau baca-saja);
 /// mengganti lisensi yang masih aktif menuntut Superadmin.
+fn totp_fail_tracker(
+) -> &'static std::sync::Mutex<std::collections::HashMap<String, (u32, std::time::Instant)>> {
+    static TRACKER: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, (u32, std::time::Instant)>>,
+    > = std::sync::OnceLock::new();
+    TRACKER.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+fn record_totp_failure(identifier: &str) -> u32 {
+    let key = identifier.trim().to_ascii_lowercase();
+    let Ok(mut map) = totp_fail_tracker().lock() else {
+        return 1;
+    };
+    let now = std::time::Instant::now();
+    let entry = map.entry(key).or_insert((0, now));
+    if now.duration_since(entry.1).as_secs() > 900 {
+        *entry = (1, now);
+    } else {
+        entry.0 += 1;
+    }
+    entry.0
+}
+
+fn clear_totp_failures(identifier: &str) {
+    let key = identifier.trim().to_ascii_lowercase();
+    if let Ok(mut map) = totp_fail_tracker().lock() {
+        map.remove(&key);
+    }
+}
+
+fn spawn_security_event(state: &MobileState, pelaku: &str, ringkasan: String) {
+    let Ok(turso) = state.get_turso_client() else {
+        return;
+    };
+    let pelaku = pelaku.to_owned();
+    let device = license::current_device_code(state).unwrap_or_default();
+    tauri::async_runtime::spawn(async move {
+        super::keamanan_canary::catat_kejadian_keamanan(
+            &turso,
+            super::keamanan_canary::InputKejadianKeamanan {
+                id_kejadian: None,
+                jenis: "keamanan_db_lisensi",
+                tingkat: "tinggi",
+                username_target: "",
+                pelaku: &pelaku,
+                ip_klien: "",
+                perangkat: &device,
+                jalur: "admin",
+                ringkasan: &ringkasan,
+            },
+        )
+        .await;
+    });
+}
+
 #[tauri::command]
 pub async fn desktop_install_license(
     state: State<'_, MobileState>,
     license: String,
 ) -> Result<license::LicenseStatus, CommandError> {
     akses_publik("aktivasi sebelum ada yang bisa login; mengganti lisensi aktif dicek di license::install");
-    license::install(&state, &license).await
+    let status = license::install(&state, &license).await?;
+    if let Ok(turso) = state.get_turso_client() {
+        let device = license::current_device_code(&state).unwrap_or_default();
+        super::keamanan_canary::catat_kejadian_keamanan(
+            &turso,
+            super::keamanan_canary::InputKejadianKeamanan {
+                id_kejadian: None,
+                jenis: "keamanan_db_lisensi",
+                tingkat: "tinggi",
+                username_target: "",
+                pelaku: "",
+                ip_klien: "",
+                perangkat: &device,
+                jalur: "admin",
+                ringkasan: "Lisensi aktif dipasang atau diperbarui dari perangkat.",
+            },
+        )
+        .await;
+    }
+    Ok(status)
 }
 
 /// Sinkronkan status lisensi dan tarik pembaruan dari Portal Lisensi secara
@@ -564,6 +638,42 @@ pub async fn desktop_login(
                     "login-online-turso-success",
                     None,
                 );
+                clear_totp_failures(&identifier);
+                if operator.is_superadmin {
+                    let device = license::current_device_code(&state).unwrap_or_default();
+                    let jalur = if cfg!(target_os = "android") {
+                        "mobile_login"
+                    } else {
+                        "desktop_login"
+                    };
+                    if !device.is_empty() {
+                        let known = turso
+                            .query_one(
+                                "SELECT 1 AS ada FROM keamanan_log_kejadian WHERE jenis = 'keamanan_login_superadmin' AND username_target = ? AND perangkat = ? LIMIT 1;",
+                                vec![json!(operator.username.to_ascii_lowercase()), json!(device)],
+                            )
+                            .await
+                            .map(|r| !r.to_objects().is_empty())
+                            .unwrap_or(true);
+                        if !known {
+                            super::keamanan_canary::catat_kejadian_keamanan(
+                                &turso,
+                                super::keamanan_canary::InputKejadianKeamanan {
+                                    id_kejadian: None,
+                                    jenis: "keamanan_login_superadmin",
+                                    tingkat: "info",
+                                    username_target: &operator.username.to_ascii_lowercase(),
+                                    pelaku: "",
+                                    ip_klien: "",
+                                    perangkat: &device,
+                                    jalur,
+                                    ringkasan: "Login sukses akun Superadmin dari perangkat baru.",
+                                },
+                            )
+                            .await;
+                        }
+                    }
+                }
 
                 *state.session.lock().map_err(|_| CommandError::internal())? =
                     Some(MobileSession {
@@ -588,7 +698,32 @@ pub async fn desktop_login(
                     "login-online-rejected",
                     Some(&err.code),
                 );
-                reject_login(&state, &identifier)?;
+                if let Err(lock_err) = reject_login(&state, &identifier) {
+                    if lock_err.code == "LOGIN_RATE_LIMITED" {
+                        let device = license::current_device_code(&state).unwrap_or_default();
+                        let jalur = if cfg!(target_os = "android") {
+                            "mobile_login"
+                        } else {
+                            "desktop_login"
+                        };
+                        super::keamanan_canary::catat_kejadian_keamanan(
+                            &turso,
+                            super::keamanan_canary::InputKejadianKeamanan {
+                                id_kejadian: None,
+                                jenis: "keamanan_brute_force",
+                                tingkat: "tinggi",
+                                username_target: &identifier.to_ascii_lowercase(),
+                                pelaku: "",
+                                ip_klien: "",
+                                perangkat: &device,
+                                jalur,
+                                ringkasan: "Lockout percobaan login terpicu di perangkat.",
+                            },
+                        )
+                        .await;
+                    }
+                    return Err(lock_err);
+                }
                 // T-27: bila cloud memastikan akunnya nonaktif atau sudah
                 // tidak ada, login offline-nya di perangkat ini ikut dihapus.
                 // Password salah saja tidak menghapusnya.
@@ -615,6 +750,30 @@ pub async fn desktop_login(
                 // "Belum mengirim kode" adalah langkah normal alur login, dan
                 // menghitungnya akan mengunci akun yang justru patuh memakai 2FA.
                 if err.code == "TOTP_INVALID" {
+                    let fails = record_totp_failure(&identifier);
+                    if fails >= 3 {
+                        let device = license::current_device_code(&state).unwrap_or_default();
+                        let jalur = if cfg!(target_os = "android") {
+                            "mobile_login"
+                        } else {
+                            "desktop_login"
+                        };
+                        super::keamanan_canary::catat_kejadian_keamanan(
+                            &turso,
+                            super::keamanan_canary::InputKejadianKeamanan {
+                                id_kejadian: None,
+                                jenis: "keamanan_brute_force",
+                                tingkat: "tinggi",
+                                username_target: &identifier.to_ascii_lowercase(),
+                                pelaku: "",
+                                ip_klien: "",
+                                perangkat: &device,
+                                jalur,
+                                ringkasan: &format!("Kode 2FA (TOTP) gagal {fails}x beruntun."),
+                            },
+                        )
+                        .await;
+                    }
                     reject_login(&state, &identifier)?;
                 }
                 return Err(err);
@@ -1038,6 +1197,55 @@ pub async fn desktop_drain_telegram(
     super::telegram::drain(&turso, &state.http, &client_id).await
 }
 
+/// Baca daftar akun jebakan (Canary) dan 20 kejadian keamanan terbaru. Superadmin.
+#[tauri::command]
+pub async fn desktop_get_keamanan_panel(
+    state: State<'_, MobileState>,
+) -> Result<Value, CommandError> {
+    let actor = require_permission(&state, "settings.manage")?;
+    wajib_superadmin(&actor)?;
+    let turso = state.get_turso_client()?;
+    super::keamanan_canary::get_panel(&turso).await
+}
+
+/// Tambah akun jebakan (Canary). Superadmin.
+#[tauri::command]
+pub async fn desktop_add_canary_account(
+    state: State<'_, MobileState>,
+    username: String,
+    catatan: String,
+) -> Result<Value, CommandError> {
+    let actor = require_permission(&state, "settings.manage")?;
+    wajib_superadmin(&actor)?;
+    let turso = state.get_turso_client()?;
+    super::keamanan_canary::add_canary(&turso, &username, &catatan, &actor.username).await
+}
+
+/// Aktifkan atau nonaktifkan akun jebakan (Canary). Superadmin.
+#[tauri::command]
+pub async fn desktop_toggle_canary_account(
+    state: State<'_, MobileState>,
+    username_norm: String,
+    aktif: bool,
+) -> Result<Value, CommandError> {
+    let actor = require_permission(&state, "settings.manage")?;
+    wajib_superadmin(&actor)?;
+    let turso = state.get_turso_client()?;
+    super::keamanan_canary::toggle_canary(&turso, &username_norm, aktif).await
+}
+
+/// Hapus akun jebakan (Canary). Superadmin.
+#[tauri::command]
+pub async fn desktop_delete_canary_account(
+    state: State<'_, MobileState>,
+    username_norm: String,
+) -> Result<Value, CommandError> {
+    let actor = require_permission(&state, "settings.manage")?;
+    wajib_superadmin(&actor)?;
+    let turso = state.get_turso_client()?;
+    super::keamanan_canary::delete_canary(&turso, &username_norm).await
+}
+
 /// Pengelolaan verifikasi dua langkah.
 ///
 /// `status`, `begin`, `confirm`, dan `disable` selalu bekerja pada akun
@@ -1147,7 +1355,25 @@ pub async fn desktop_create_operator(
 ) -> Result<Value, CommandError> {
     let operator = require_permission(&state, "operators.manage")?;
     wajib_superadmin(&operator)?;
-    state.get_turso_client()?.create_operator(&draft).await
+    let turso = state.get_turso_client()?;
+    let res = turso.create_operator(&draft).await?;
+    let target = draft.get("username").and_then(Value::as_str).unwrap_or("");
+    super::keamanan_canary::catat_kejadian_keamanan(
+        &turso,
+        super::keamanan_canary::InputKejadianKeamanan {
+            id_kejadian: None,
+            jenis: "keamanan_ubah_akses",
+            tingkat: "tinggi",
+            username_target: target,
+            pelaku: &operator.username,
+            ip_klien: "",
+            perangkat: "",
+            jalur: "admin",
+            ringkasan: "Operator baru ditambahkan.",
+        },
+    )
+    .await;
+    Ok(res)
 }
 
 #[tauri::command]
@@ -1158,10 +1384,25 @@ pub async fn desktop_update_operator(
 ) -> Result<Value, CommandError> {
     let operator = require_permission(&state, "operators.manage")?;
     wajib_superadmin(&operator)?;
-    state
-        .get_turso_client()?
-        .update_operator(operator_id, &draft)
-        .await
+    let turso = state.get_turso_client()?;
+    let res = turso.update_operator(operator_id, &draft).await?;
+    let target = draft.get("username").and_then(Value::as_str).unwrap_or("");
+    super::keamanan_canary::catat_kejadian_keamanan(
+        &turso,
+        super::keamanan_canary::InputKejadianKeamanan {
+            id_kejadian: None,
+            jenis: "keamanan_ubah_akses",
+            tingkat: "tinggi",
+            username_target: target,
+            pelaku: &operator.username,
+            ip_klien: "",
+            perangkat: "",
+            jalur: "admin",
+            ringkasan: &format!("Data/status operator #{operator_id} diperbarui."),
+        },
+    )
+    .await;
+    Ok(res)
 }
 
 #[tauri::command]
@@ -1171,10 +1412,24 @@ pub async fn desktop_delete_operator(
 ) -> Result<Value, CommandError> {
     let actor = require_permission(&state, "operators.manage")?;
     wajib_superadmin(&actor)?;
-    state
-        .get_turso_client()?
-        .delete_operator(actor.id, operator_id)
-        .await
+    let turso = state.get_turso_client()?;
+    let res = turso.delete_operator(actor.id, operator_id).await?;
+    super::keamanan_canary::catat_kejadian_keamanan(
+        &turso,
+        super::keamanan_canary::InputKejadianKeamanan {
+            id_kejadian: None,
+            jenis: "keamanan_ubah_akses",
+            tingkat: "tinggi",
+            username_target: "",
+            pelaku: &actor.username,
+            ip_klien: "",
+            perangkat: "",
+            jalur: "admin",
+            ringkasan: &format!("Operator #{operator_id} dihapus."),
+        },
+    )
+    .await;
+    Ok(res)
 }
 
 #[tauri::command]
@@ -1193,7 +1448,28 @@ pub async fn desktop_create_role(
     wajib_superadmin(&operator)?;
     let mut full_draft = draft;
     full_draft["permissions"] = json!(permission_keys);
-    state.get_turso_client()?.create_role(&full_draft).await
+    let turso = state.get_turso_client()?;
+    let res = turso.create_role(&full_draft).await?;
+    let target = full_draft
+        .get("role_key")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    super::keamanan_canary::catat_kejadian_keamanan(
+        &turso,
+        super::keamanan_canary::InputKejadianKeamanan {
+            id_kejadian: None,
+            jenis: "keamanan_ubah_akses",
+            tingkat: "tinggi",
+            username_target: target,
+            pelaku: &operator.username,
+            ip_klien: "",
+            perangkat: "",
+            jalur: "admin",
+            ringkasan: "Role baru dibuat.",
+        },
+    )
+    .await;
+    Ok(res)
 }
 
 #[tauri::command]
@@ -1204,7 +1480,24 @@ pub async fn desktop_update_role(
 ) -> Result<Value, CommandError> {
     let operator = require_permission(&state, "roles.manage")?;
     wajib_superadmin(&operator)?;
-    state.get_turso_client()?.update_role(role_id, &draft).await
+    let turso = state.get_turso_client()?;
+    let res = turso.update_role(role_id, &draft).await?;
+    super::keamanan_canary::catat_kejadian_keamanan(
+        &turso,
+        super::keamanan_canary::InputKejadianKeamanan {
+            id_kejadian: None,
+            jenis: "keamanan_ubah_akses",
+            tingkat: "tinggi",
+            username_target: "",
+            pelaku: &operator.username,
+            ip_klien: "",
+            perangkat: "",
+            jalur: "admin",
+            ringkasan: &format!("Role #{role_id} diperbarui."),
+        },
+    )
+    .await;
+    Ok(res)
 }
 
 #[tauri::command]
@@ -1215,10 +1508,29 @@ pub async fn desktop_set_role_permissions(
 ) -> Result<Value, CommandError> {
     let operator = require_permission(&state, "roles.manage")?;
     wajib_superadmin(&operator)?;
-    state
-        .get_turso_client()?
+    let turso = state.get_turso_client()?;
+    let res = turso
         .set_role_permissions(role_id, &permission_keys)
-        .await
+        .await?;
+    super::keamanan_canary::catat_kejadian_keamanan(
+        &turso,
+        super::keamanan_canary::InputKejadianKeamanan {
+            id_kejadian: None,
+            jenis: "keamanan_ubah_akses",
+            tingkat: "tinggi",
+            username_target: "",
+            pelaku: &operator.username,
+            ip_klien: "",
+            perangkat: "",
+            jalur: "admin",
+            ringkasan: &format!(
+                "Izin role #{role_id} diperbarui ({} izin aktif).",
+                permission_keys.len()
+            ),
+        },
+    )
+    .await;
+    Ok(res)
 }
 
 #[tauri::command]
@@ -1228,7 +1540,24 @@ pub async fn desktop_delete_role(
 ) -> Result<Value, CommandError> {
     let operator = require_permission(&state, "roles.manage")?;
     wajib_superadmin(&operator)?;
-    state.get_turso_client()?.delete_role(role_id).await
+    let turso = state.get_turso_client()?;
+    let res = turso.delete_role(role_id).await?;
+    super::keamanan_canary::catat_kejadian_keamanan(
+        &turso,
+        super::keamanan_canary::InputKejadianKeamanan {
+            id_kejadian: None,
+            jenis: "keamanan_ubah_akses",
+            tingkat: "tinggi",
+            username_target: "",
+            pelaku: &operator.username,
+            ip_klien: "",
+            perangkat: "",
+            jalur: "admin",
+            ringkasan: &format!("Role #{role_id} dihapus."),
+        },
+    )
+    .await;
+    Ok(res)
 }
 
 #[tauri::command]
@@ -1961,6 +2290,18 @@ pub fn desktop_export_database(
         },
         Some(&report.file_name),
     );
+    spawn_security_event(
+        &state,
+        &operator.username,
+        format!(
+            "Ekspor cadangan database ({}).",
+            if report.encrypted {
+                "terenkripsi"
+            } else {
+                "polos"
+            }
+        ),
+    );
     Ok(report)
 }
 
@@ -1988,6 +2329,14 @@ pub fn desktop_import_database(
         Some(operator.id),
         "database-restore",
         Some(&format!("schema v{}", report.schema_version)),
+    );
+    spawn_security_event(
+        &state,
+        &operator.username,
+        format!(
+            "Restore database lokal dari berkas (schema v{}).",
+            report.schema_version
+        ),
     );
     Ok(report)
 }
@@ -2021,6 +2370,14 @@ pub fn desktop_import_database_bytes(
         Some(operator.id),
         "database-restore-upload",
         Some(&format!("schema v{}", report.schema_version)),
+    );
+    spawn_security_event(
+        &state,
+        &operator.username,
+        format!(
+            "Restore database lokal dari unggahan (schema v{}).",
+            report.schema_version
+        ),
     );
     Ok(report)
 }

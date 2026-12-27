@@ -42,6 +42,7 @@ export const TELEGRAM_BIDANG = [
   "pimpinan",
   "armada",
   "hrd",
+  "keamanan",
 ] as const;
 export type BidangTelegram = (typeof TELEGRAM_BIDANG)[number];
 
@@ -72,6 +73,12 @@ export const TELEGRAM_KEJADIAN = [
   "hr_lowongan_tutup",
   "hr_pengajuan_baru",
   "hr_pengajuan_diputus",
+  "keamanan_canary",
+  "keamanan_brute_force",
+  "keamanan_login_superadmin",
+  "keamanan_ubah_akses",
+  "keamanan_perangkat",
+  "keamanan_db_lisensi",
 ] as const;
 export type KejadianTelegram = (typeof TELEGRAM_KEJADIAN)[number];
 
@@ -106,6 +113,12 @@ export const BIDANG_KEJADIAN: Record<KejadianTelegram, BidangTelegram> = {
   hr_lowongan_tutup: "hrd",
   hr_pengajuan_baru: "hrd",
   hr_pengajuan_diputus: "hrd",
+  keamanan_canary: "keamanan",
+  keamanan_brute_force: "keamanan",
+  keamanan_login_superadmin: "keamanan",
+  keamanan_ubah_akses: "keamanan",
+  keamanan_perangkat: "keamanan",
+  keamanan_db_lisensi: "keamanan",
 };
 
 export const LABEL_BIDANG: Record<BidangTelegram, string> = {
@@ -114,6 +127,7 @@ export const LABEL_BIDANG: Record<BidangTelegram, string> = {
   pimpinan: "Pimpinan",
   armada: "Armada",
   hrd: "HRD",
+  keamanan: "Keamanan",
 };
 
 export const LABEL_KEJADIAN: Record<KejadianTelegram, string> = {
@@ -149,6 +163,12 @@ export const LABEL_KEJADIAN: Record<KejadianTelegram, string> = {
   hr_pengajuan_baru: "Pengajuan HR baru (Sakit tanpa nama)",
   hr_pengajuan_diputus:
     "Pengajuan HR disetujui atau ditolak (Sakit tanpa nama)",
+  keamanan_canary: "Sentuhan akun jebakan (Canary)",
+  keamanan_brute_force: "Brute force / lockout / gagal 2FA berulang",
+  keamanan_login_superadmin: "Login Superadmin dari IP atau perangkat baru",
+  keamanan_ubah_akses: "Perubahan operator, role, atau izin",
+  keamanan_perangkat: "Perangkat baru terdaftar atau dicabut",
+  keamanan_db_lisensi: "Ekspor/restore database atau perubahan lisensi",
 };
 
 /** Kunci `app_telegram_setting`. Cermin konstanta `KUNCI_*` di Rust. */

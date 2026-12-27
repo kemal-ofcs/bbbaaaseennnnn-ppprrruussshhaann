@@ -34,6 +34,8 @@ mod hr_pelatihan;
 mod transfer;
 // Notifikasi grup Telegram: SALINAN `desktop/telegram.rs` oleh sync-rust-modules.ts.
 pub mod telegram;
+// Pengamanan akun jebakan Canary: SALINAN `desktop/keamanan_canary.rs` oleh sync-rust-modules.ts.
+pub mod keamanan_canary;
 // Lisensi offline Ed25519: SALINAN `desktop/license.rs` oleh sync-rust-modules.ts.
 pub mod license;
 pub mod models;

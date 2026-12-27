@@ -10,6 +10,7 @@ import { MailSettingsCard } from "@/components/MailSettingsCard";
 import { NotifikasiTelegramCard } from "@/components/NotifikasiTelegramCard";
 import { PasswordRecoveryCard } from "@/components/PasswordRecoveryCard";
 import { PerangkatTerdaftarCard } from "@/components/PerangkatTerdaftarCard";
+import { PengamananCanaryCard } from "@/components/settings/PengamananCanaryCard";
 import { TransferBankCard } from "@/components/TransferBankCard";
 import { TwoFactorCard } from "@/components/TwoFactorCard";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -1418,6 +1419,7 @@ export default function SettingsPage() {
           <div hidden={activeTab !== "akun"} className="flex flex-col gap-7">
             <TwoFactorCard />
             <PasswordRecoveryCard />
+            {isSuperadmin ? <PengamananCanaryCard /> : null}
             {hasPermission(user, "settings.manage") ? (
               <MailSettingsCard />
             ) : null}

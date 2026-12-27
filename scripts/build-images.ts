@@ -29,6 +29,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -83,6 +84,26 @@ export function isiNamaImage(contoh: string, versi: string) {
   return hasil;
 }
 
+/** Gagal bila ditemukan berkas `*.map` di luar `node_modules` pada direktori keluaran. */
+export function assertNoSourceMapsInDir(dir: string) {
+  if (!existsSync(dir)) return;
+  const maps: string[] = [];
+  const walk = (current: string) => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      if (entry.name === "node_modules") continue;
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".map")) maps.push(full);
+    }
+  };
+  walk(dir);
+  if (maps.length > 0) {
+    gagal(
+      `Ditemukan ${maps.length} berkas source map (.map) di keluaran build:\n${maps.map((m) => `  ${m}`).join("\n")}`,
+    );
+  }
+}
+
 function jalankan(perintah: string, args: string[], cwd: string) {
   console.log(`\n$ ${perintah} ${args.join(" ")}`);
   const hasil = spawnSync(perintah, args, { cwd, stdio: "inherit" });
@@ -120,6 +141,9 @@ function utama() {
 
   const tags = IMAGES.map((image) => `${image.name}:${versi}`);
   for (const [index, image] of IMAGES.entries()) {
+    assertNoSourceMapsInDir(
+      path.join(rootDir, image.workspace, ".next", "standalone"),
+    );
     jalankan(
       "docker",
       ["build", "-t", tags[index] as string, "."],

@@ -2,7 +2,22 @@ mod desktop;
 
 use tauri::Manager;
 
+#[cfg(not(debug_assertions))]
+fn sanitize_webview2_debug_args() {
+    if let Ok(args) = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+        let lower = args.to_ascii_lowercase();
+        if lower.contains("--remote-debugging-port")
+            || lower.contains("--remote-debugging-pipe")
+            || lower.contains("--auto-open-devtools-for-tabs")
+        {
+            std::env::remove_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
+        }
+    }
+}
+
 pub fn run_with_context(context: tauri::Context<tauri::Wry>) {
+    #[cfg(not(debug_assertions))]
+    sanitize_webview2_debug_args();
     let _ = rustls::crypto::ring::default_provider().install_default();
     tauri::Builder::default()
         .setup(|app| {
@@ -223,6 +238,10 @@ pub fn run_with_context(context: tauri::Context<tauri::Wry>) {
             desktop::commands::desktop_find_telegram_groups,
             desktop::commands::desktop_send_telegram_test,
             desktop::commands::desktop_drain_telegram,
+            desktop::commands::desktop_get_keamanan_panel,
+            desktop::commands::desktop_add_canary_account,
+            desktop::commands::desktop_toggle_canary_account,
+            desktop::commands::desktop_delete_canary_account,
             desktop::commands::desktop_get_two_factor_status,
             desktop::commands::desktop_issue_recovery_codes,
             desktop::commands::desktop_begin_two_factor_setup,

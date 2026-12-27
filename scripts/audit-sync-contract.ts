@@ -280,6 +280,9 @@ const expectedCloudOnlyTables = [
   "jejak_mutasi",
   // Audit keamanan P1b (T-18): daftar perangkat dan sakelar cabut.
   "perangkat_terdaftar",
+  // Tahap 1 keamanan (v51): akun jebakan Canary & log kejadian keamanan, server saja.
+  "app_security_canary",
+  "keamanan_log_kejadian",
 ].sort();
 
 // Kolom DDL yang sengaja tidak didaftarkan pada SNAPSHOT_TABLES.columns.

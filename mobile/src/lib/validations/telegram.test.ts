@@ -498,11 +498,16 @@ describe("aturan murni Telegram", () => {
     for (const kejadian of TELEGRAM_KEJADIAN.slice(7, 13)) {
       expect(BIDANG_KEJADIAN[kejadian]).toBe("armada");
     }
-    for (const kejadian of TELEGRAM_KEJADIAN.slice(13)) {
+    for (const kejadian of TELEGRAM_KEJADIAN.slice(13, 26)) {
       expect(kejadian.startsWith("hr_")).toBe(true);
       expect(BIDANG_KEJADIAN[kejadian]).toBe("hrd");
     }
+    for (const kejadian of TELEGRAM_KEJADIAN.slice(26)) {
+      expect(kejadian.startsWith("keamanan_")).toBe(true);
+      expect(BIDANG_KEJADIAN[kejadian]).toBe("keamanan");
+    }
     expect(LABEL_BIDANG.hrd).toBe("HRD");
+    expect(LABEL_BIDANG.keamanan).toBe("Keamanan");
     for (const { kejadian } of TRIP_TUTUP) {
       expect(TELEGRAM_KEJADIAN).toContain(kejadian);
     }
@@ -522,7 +527,7 @@ describe("aturan murni Telegram", () => {
     expect(idHrMenunggu("2026-11-12")).toBe("hr-tunggu:2026-11-12");
     expect(idHrUrgent("2026-11-12")).toBe("hr-urgent:2026-11-12");
     expect(idHrUltah("2026-11-12")).toBe("hr-ultah:2026-11-12");
-    expect(TELEGRAM_KEJADIAN).toHaveLength(26);
+    expect(TELEGRAM_KEJADIAN).toHaveLength(32);
     expect(idHrKinerjaTunggu("2026-11-12")).toBe(
       "hr-kinerja-tunggu:2026-11-12",
     );
@@ -625,7 +630,7 @@ describe("aturan murni Telegram", () => {
   // Vektor yang sama diuji di `desktop/telegram.rs` (`baris_parkir_tidak_disentuh_predikat_lama`).
   test("parkir klaim", () => {
     expect(TELEGRAM_KEJADIAN.filter(diparkir)).toEqual(
-      TELEGRAM_KEJADIAN.slice(13),
+      TELEGRAM_KEJADIAN.slice(13, 26),
     );
     expect(diparkir("gaji")).toBe(false);
     expect(klaimSetelahGagal("hr_sp_berakhir", "Menunggu")).toEqual({

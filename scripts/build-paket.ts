@@ -41,7 +41,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { parseArgs, parseEnv } from "node:util";
-import { versiSah } from "./build-images";
+import { assertNoSourceMapsInDir, versiSah } from "./build-images";
 
 const rootDir = path.resolve(import.meta.dir, "..");
 const PRODUCT = "absensi-perusahaan";
@@ -321,15 +321,17 @@ async function utama() {
     );
   }
 
-  // Buang yang diketahui ikut tersalin, lalu PERIKSA. Menghapus tanpa memeriksa
-  // hanya memindahkan kepercayaan.
+  // Buang `.env` pengembang yang mungkin ikut tersalin, tetapi GAGALKAN build
+  // bila ditemukan berkas source map (`.map`) agar kebocoran konfigurasi bundler
+  // selalu terdeteksi.
   for (const relatif of daftarBerkas(folder)) {
     const nama = relatif.slice(relatif.lastIndexOf("/") + 1);
     const env = nama.startsWith(".env") && relatif !== ".env.example";
-    if ((env || nama.endsWith(".map")) && !dalamNodeModules(relatif)) {
+    if (env && !dalamNodeModules(relatif)) {
       rmSync(path.join(folder, relatif));
     }
   }
+  assertNoSourceMapsInDir(folder);
   const semua = daftarBerkas(folder);
   const terlarang = berkasTerlarang(semua);
   if (terlarang.length > 0) {

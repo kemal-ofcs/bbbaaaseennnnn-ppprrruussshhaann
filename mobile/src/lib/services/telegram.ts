@@ -10,6 +10,10 @@ import {
 } from "@/lib/validations/hr-kinerja";
 import { PERHATIAN_REKRUTMEN_SQL } from "@/lib/validations/hr-rekrutmen";
 import {
+  isKejadianKeamananMendesak,
+  pesanKeamanan,
+} from "@/lib/validations/keamanan-canary";
+import {
   AWALAN_BUKA,
   AWALAN_BUKA_PIMPINAN,
   type BarisStokMenipis,
@@ -145,6 +149,7 @@ import {
  */
 
 const TELEGRAM_TIMEOUT_MS = 15_000;
+const TELEGRAM_INSTANT_TIMEOUT_MS = 3_000;
 const TELEGRAM_JEDA_MS = 1_000;
 
 const chatIdSchema = z.string().max(40);
@@ -161,6 +166,7 @@ export const telegramDraftSchema = z
         pimpinan: chatIdSchema,
         armada: chatIdSchema,
         hrd: chatIdSchema,
+        keamanan: chatIdSchema,
       })
       .strict(),
     kirim: z
@@ -191,6 +197,12 @@ export const telegramDraftSchema = z
         hr_lowongan_tutup: z.boolean(),
         hr_pengajuan_baru: z.boolean(),
         hr_pengajuan_diputus: z.boolean(),
+        keamanan_canary: z.boolean(),
+        keamanan_brute_force: z.boolean(),
+        keamanan_login_superadmin: z.boolean(),
+        keamanan_ubah_akses: z.boolean(),
+        keamanan_perangkat: z.boolean(),
+        keamanan_db_lisensi: z.boolean(),
       })
       .strict(),
   })
@@ -265,6 +277,7 @@ async function kirimPesan(
   token: string,
   chatId: string,
   isi: string,
+  timeoutMs = TELEGRAM_TIMEOUT_MS,
 ): Promise<string | null> {
   const permintaan = permintaanKirim(token, chatId, isi);
   try {
@@ -272,13 +285,79 @@ async function kirimPesan(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(permintaan.body),
-      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const galat = galatTelegram(respons.status, await respons.text());
     return galat === null ? null : samarkanToken(galat, token);
   } catch (error) {
     const pesan = error instanceof Error ? error.message : String(error);
     return samarkanToken(`Telegram tidak dapat dihubungi: ${pesan}`, token);
+  }
+}
+
+/**
+ * Antrekan (INSERT OR IGNORE id deterministik anti-flood) lalu coba kirim
+ * segera secara best-effort untuk kejadian keamanan mendesak (timeout 3 detik).
+ * Bila gagal/offline, klaim dilepas sehingga `AutoTelegramRunner` mengirim ulang.
+ */
+export async function kirimPesanInstanKeamanan(
+  client: Client,
+  input: {
+    idNotifikasi: string;
+    kejadian: KejadianTelegram;
+    isiPesan: string;
+    timeoutMs?: number;
+  },
+): Promise<{ diantrekan: boolean; terkirim: boolean }> {
+  try {
+    const pengaturan = await bacaPengaturan(client);
+    if (
+      !pengaturan.aktif ||
+      pengaturan.token === "" ||
+      !pengaturan.siap(input.kejadian)
+    ) {
+      return { diantrekan: false, terkirim: false };
+    }
+    const inserted = await client.execute({
+      sql: TELEGRAM_INSERT_ANTREAN_SQL,
+      args: [input.idNotifikasi, input.kejadian, input.isiPesan],
+    });
+    if (inserted.rowsAffected === 0) {
+      return { diantrekan: false, terkirim: false };
+    }
+    if (!isKejadianKeamananMendesak(input.kejadian)) {
+      return { diantrekan: true, terkirim: false };
+    }
+    const chatId = pengaturan.grup(BIDANG_KEJADIAN[input.kejadian]);
+    if (chatId === "") return { diantrekan: true, terkirim: false };
+    const pengirim = "instan-web";
+    const klaim = await client.execute({
+      sql: "UPDATE notifikasi_telegram SET klaim_oleh = ?, klaim_sampai = datetime('now', '+5 minutes') WHERE id_notifikasi = ? AND status = 'Menunggu' AND (klaim_sampai IS NULL OR klaim_sampai < datetime('now'));",
+      args: [pengirim, input.idNotifikasi],
+    });
+    if (klaim.rowsAffected === 0) {
+      return { diantrekan: true, terkirim: false };
+    }
+    const galat = await kirimPesan(
+      pengaturan.token,
+      chatId,
+      input.isiPesan,
+      input.timeoutMs ?? TELEGRAM_INSTANT_TIMEOUT_MS,
+    );
+    if (galat === null) {
+      await client.execute({
+        sql: "UPDATE notifikasi_telegram SET status = 'Terkirim', sent_at = datetime('now', '+7 hours'), last_error = NULL, klaim_oleh = NULL, klaim_sampai = NULL WHERE id_notifikasi = ? AND klaim_oleh = ?;",
+        args: [input.idNotifikasi, pengirim],
+      });
+      return { diantrekan: true, terkirim: true };
+    }
+    await client.execute({
+      sql: "UPDATE notifikasi_telegram SET last_error = ?, klaim_oleh = NULL, klaim_sampai = NULL WHERE id_notifikasi = ? AND klaim_oleh = ?;",
+      args: [potong(galat, 500), input.idNotifikasi, pengirim],
+    });
+    return { diantrekan: true, terkirim: false };
+  } catch {
+    return { diantrekan: false, terkirim: false };
   }
 }
 
@@ -558,6 +637,35 @@ async function catatKejadian(client: Client, pengaturan: Pengaturan) {
   }
   await catatArmada(client, pengaturan, sejak);
   await catatPengajuanHr(client, pengaturan, sejak);
+  if (pengaturan.siap("keamanan_perangkat")) {
+    const perangkat = await client.execute({
+      sql: `SELECT kode_perangkat, nama, platform, operator_terakhir, dicabut_pada, dicabut_oleh, alasan_cabut
+            FROM perangkat_terdaftar
+            WHERE (created_at >= datetime(?, '+7 hours') AND created_at >= datetime('now', '+7 hours', '-7 days'))
+               OR (dicabut_pada IS NOT NULL AND dicabut_pada >= datetime(?, '+7 hours') AND dicabut_pada >= datetime('now', '+7 hours', '-7 days'))
+            ORDER BY COALESCE(dicabut_pada, created_at) DESC
+            LIMIT 50;`,
+      args: [sejak, sejak],
+    });
+    for (const row of perangkat.rows) {
+      const kode = teks(row.kode_perangkat);
+      const dicabut = teks(row.dicabut_pada) !== "";
+      const idNotif = dicabut
+        ? `sec-keamanan_perangkat:dicabut:${kode}`
+        : `sec-keamanan_perangkat:baru:${kode}`;
+      const isi = pesanKeamanan({
+        jenis: "keamanan_perangkat",
+        tingkat: dicabut ? "tinggi" : "info",
+        pelaku: dicabut ? teks(row.dicabut_oleh) : teks(row.operator_terakhir),
+        perangkat: `${kode} (${teks(row.nama) || teks(row.platform) || "-"})`,
+        jalur: "admin",
+        ringkasan: dicabut
+          ? `Perangkat dicabut. ${teks(row.alasan_cabut)}`.trim()
+          : "Perangkat baru terdaftar pada server.",
+      });
+      await antrekan(client, idNotif, "keamanan_perangkat", isi);
+    }
+  }
   await catatHarian(client, pengaturan);
 }
 

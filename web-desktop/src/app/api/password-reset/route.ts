@@ -1,9 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
+  applyCanaryLockoutPenalty,
   clearLoginFailures,
   consumeLoginAttempt,
 } from "@/lib/auth/login-rate-limit";
 import { hashSessionToken } from "@/lib/auth/session-token";
+import { verifyDummyPassword } from "@/lib/server/auth/authenticate";
 import {
   completePasswordReset,
   confirmResetAccount,
@@ -28,6 +30,12 @@ import {
   getClientAddress,
   isSameOriginMutation,
 } from "@/lib/server/http/request-security";
+import {
+  catatKejadianKeamanan,
+  emitStructuredSecurityLog,
+  isCanaryUsername,
+} from "@/lib/services/keamanan";
+import { normalisasiUsernameCanary } from "@/lib/validations/keamanan-canary";
 
 export const runtime = "nodejs";
 
@@ -133,6 +141,38 @@ export async function POST(request: NextRequest) {
     );
     response.headers.set("Retry-After", String(rateLimit.retryAfterSeconds));
     return response;
+  }
+
+  if (step === "lookup" || step === "confirm" || step === "recover-with-code") {
+    const identifier = text(body.identifier);
+    if (identifier && (await isCanaryUsername(database, identifier))) {
+      const usernameNorm = normalisasiUsernameCanary(identifier);
+      await verifyDummyPassword("canary-reset");
+      await applyCanaryLockoutPenalty(database, clientAddress, usernameNorm);
+      emitStructuredSecurityLog("SECURITY_CANARY", {
+        ip: clientAddress,
+        jalur: "web_reset",
+        username: usernameNorm,
+      });
+      await catatKejadianKeamanan(database, {
+        jenis: "keamanan_canary",
+        tingkat: "kritis",
+        usernameTarget: usernameNorm,
+        ipKlien: clientAddress,
+        jalur: "web_reset",
+        ringkasan: `Percobaan lupa password (${step}) ke akun jebakan (Canary).`,
+      });
+      if (step === "recover-with-code") {
+        return errorResponse(
+          "Kode pemulihan tidak sesuai, atau sudah pernah dipakai.",
+          409,
+        );
+      }
+      return errorResponse(
+        "Akun dengan username atau email tersebut tidak ditemukan.",
+        404,
+      );
+    }
   }
 
   try {

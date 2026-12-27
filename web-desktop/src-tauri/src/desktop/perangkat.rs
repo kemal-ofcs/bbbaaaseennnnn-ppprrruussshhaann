@@ -177,19 +177,47 @@ pub async fn cabut(
             "Perangkat yang sedang dipakai tidak bisa dicabut dari sini.",
         ));
     }
-    state
-        .get_turso_client()?
+    let turso = state.get_turso_client()?;
+    turso
         .query_one(SQL_CABUT, vec![json!(oleh), json!(alasan), json!(kode)])
         .await?;
+    super::keamanan_canary::catat_kejadian_keamanan(
+        &turso,
+        super::keamanan_canary::InputKejadianKeamanan {
+            id_kejadian: None,
+            jenis: "keamanan_perangkat",
+            tingkat: "tinggi",
+            username_target: "",
+            pelaku: oleh,
+            ip_klien: "",
+            perangkat: &kode,
+            jalur: "admin",
+            ringkasan: &format!("Perangkat dicabut. {alasan}"),
+        },
+    )
+    .await;
     Ok(json!({ "sukses": true }))
 }
 
 pub async fn pulihkan(state: &DesktopState, kode: &str) -> Result<Value, CommandError> {
     let kode = validasi_kode(kode)?;
-    state
-        .get_turso_client()?
-        .query_one(SQL_PULIHKAN, vec![json!(kode)])
-        .await?;
+    let turso = state.get_turso_client()?;
+    turso.query_one(SQL_PULIHKAN, vec![json!(kode)]).await?;
+    super::keamanan_canary::catat_kejadian_keamanan(
+        &turso,
+        super::keamanan_canary::InputKejadianKeamanan {
+            id_kejadian: None,
+            jenis: "keamanan_perangkat",
+            tingkat: "info",
+            username_target: "",
+            pelaku: "",
+            ip_klien: "",
+            perangkat: &kode,
+            jalur: "admin",
+            ringkasan: "Pencabutan perangkat dipulihkan.",
+        },
+    )
+    .await;
     Ok(json!({ "sukses": true }))
 }
 

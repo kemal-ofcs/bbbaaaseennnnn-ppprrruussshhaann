@@ -304,6 +304,12 @@ export function NotifikasiTelegramCard() {
                   dengan grup HRD.
                 </p>
               ) : null}
+              {bidang === "keamanan" ? (
+                <p className="text-xs text-slate-500">
+                  Arahkan ke grup atau chat pribadi Superadmin. Pesan keamanan
+                  tidak pernah memuat password, kode 2FA, maupun token.
+                </p>
+              ) : null}
             </div>
           ))}
         </div>

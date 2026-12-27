@@ -88,6 +88,7 @@ const KINERJA_REIMBURSE_MIGRATION_VERSION = 47;
 const PAYROLL_BASIS_AND_EMPLOYEE_CREATED_MIGRATION_VERSION = 48;
 const PERANGKAT_MIGRATION_VERSION = 49;
 const TOTP_LANGKAH_MIGRATION_VERSION = 50;
+const SECURITY_HARDENING_MIGRATION_VERSION = 51;
 
 /**
  * v16 — aturan jam scan baru: Jam Kerja Normal = (Jam Pulang − Jam Masuk) −
@@ -2919,6 +2920,42 @@ export async function runDatabaseMigrations(client: Client) {
     sql: `INSERT OR IGNORE INTO schema_migration (version, name, applied_at)
           VALUES (?, 'totp-langkah-terakhir', ?);`,
     args: [TOTP_LANGKAH_MIGRATION_VERSION, now],
+  });
+  // v51: penguatan keamanan lanjutan (cloud-only: akun jebakan Canary & log
+  // kejadian keamanan append-only). Tidak pernah masuk SNAPSHOT_TABLES / storage.rs.
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS app_security_canary (
+      username_norm TEXT PRIMARY KEY,
+      catatan TEXT NOT NULL DEFAULT '',
+      aktif INTEGER NOT NULL DEFAULT 1,
+      dibuat_oleh TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS keamanan_log_kejadian (
+      id_kejadian TEXT PRIMARY KEY,
+      jenis TEXT NOT NULL,
+      tingkat TEXT NOT NULL,
+      username_target TEXT NOT NULL DEFAULT '',
+      pelaku TEXT NOT NULL DEFAULT '',
+      ip_klien TEXT NOT NULL DEFAULT '',
+      perangkat TEXT NOT NULL DEFAULT '',
+      jalur TEXT NOT NULL DEFAULT '',
+      ringkasan TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_keamanan_log_created_at ON keamanan_log_kejadian(created_at DESC);",
+  );
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_keamanan_log_jenis_waktu ON keamanan_log_kejadian(jenis, created_at DESC);",
+  );
+  await client.execute({
+    sql: `INSERT OR IGNORE INTO schema_migration (version, name, applied_at)
+          VALUES (?, 'security-hardening-v1', ?);`,
+    args: [SECURITY_HARDENING_MIGRATION_VERSION, now],
   });
 
   await client.execute(

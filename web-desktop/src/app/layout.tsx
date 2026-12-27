@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ReleaseHardeningGuard } from "@/components/ReleaseHardeningGuard";
 import { BRANDING } from "@/lib/constants/branding";
 import { AuthProvider } from "@/lib/context/AuthContext";
 import { ThemeProvider } from "@/lib/context/ThemeContext";
@@ -46,6 +47,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
+        <ReleaseHardeningGuard />
         <ThemeProvider>
           <AuthProvider>{children}</AuthProvider>
         </ThemeProvider>

@@ -11,6 +11,29 @@ import {
   generateRecoveryCodes,
   normalizeRecoveryCode,
 } from "@/lib/security/totp";
+import { normalisasiUsernameCanary } from "@/lib/validations/keamanan-canary";
+
+/**
+ * Cegah operator dibuat atau diubah ke username yang sedang terdaftar sebagai
+ * akun jebakan (Canary). Diletakkan di sini (non-`server-only`) agar tes Bun
+ * yang mengimpor `operator-admin.ts` tetap hijau.
+ */
+export async function assertNotCanaryUsername(
+  client: Client,
+  username: string,
+): Promise<void> {
+  const norm = normalisasiUsernameCanary(username);
+  if (!norm) return;
+  const res = await client.execute({
+    sql: "SELECT username_norm FROM app_security_canary WHERE username_norm = ? LIMIT 1;",
+    args: [norm],
+  });
+  if (res.rows.length > 0) {
+    throw new Error(
+      "Username tersebut sedang dipakai sebagai akun jebakan (Canary).",
+    );
+  }
+}
 
 export function validateOperatorDraft(draft: OperatorDraft) {
   const code = draft.kodeOperator.trim().toUpperCase();
@@ -143,6 +166,7 @@ export async function insertOperator(
   if (!allowSuperadmin && Number(roleCheck.rows[0]?.is_superadmin) === 1) {
     throw new Error("Role Superadmin tidak dapat ditambahkan secara manual.");
   }
+  await assertNotCanaryUsername(client, draft.username);
   const idKaryawan = idTautan(draft.idKaryawan);
   if (idKaryawan) {
     await assertTautanPersonil(
@@ -359,6 +383,7 @@ export async function editOperator(
   ) {
     throw new Error("Operator tidak dapat dinaikkan menjadi Superadmin.");
   }
+  await assertNotCanaryUsername(client, draft.username);
 
   const updates = [
     "kode_operator = ?",
