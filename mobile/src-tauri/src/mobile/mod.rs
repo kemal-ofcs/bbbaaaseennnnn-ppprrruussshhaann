@@ -1,6 +1,7 @@
 mod administration;
 pub mod commands;
 pub mod config;
+pub mod db_key;
 pub mod face_match;
 // Hari kerja shift: SALINAN `desktop/hari_kerja.rs` oleh sync-rust-modules.ts.
 mod hari_kerja;

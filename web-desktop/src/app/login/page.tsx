@@ -10,6 +10,7 @@ import {
   DATABASE_NOT_CONFIGURED_TITLE,
   DatabaseNotConfiguredNotice,
 } from "@/components/DatabaseNotConfiguredNotice";
+import { DbKeyRecoveryPanel } from "@/components/DbKeyRecoveryPanel";
 import { LicenseActivationPanel } from "@/components/license/LicenseActivationPanel";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Icon } from "@/components/ui/Icon";
@@ -147,6 +148,7 @@ export default function LoginPage() {
   // Di Web `bootstrapStatus` selalu `null` (database ditentukan `.env`
   // server), jadi lisensinya dibaca langsung.
   useEffect(() => {
+    if (bootstrapStatus?.dbRecovery?.required) return;
     if (bootstrapStatus || !isDesktopRuntime()) void refreshLicense();
   }, [bootstrapStatus, refreshLicense]);
   // Pemasangan baru meminta lisensi SEBELUM provisioning. Perangkat kedua dan
@@ -255,6 +257,23 @@ export default function LoginPage() {
       </LoginFrame>
     );
   }
+  if (bootstrapStatus?.dbRecovery?.required) {
+    return (
+      <DbKeyRecoveryPanel
+        recovery={bootstrapStatus.dbRecovery}
+        onRecoveredForPairing={() => {
+          setJoiningLicensedDatabase(true);
+          setShowDatabaseSetup(false);
+          refreshBootstrapStatus();
+        }}
+        onRecoveredLocalBackup={() => {
+          setShowDatabaseSetup(false);
+          refreshBootstrapStatus();
+          void refreshLicense();
+        }}
+      />
+    );
+  }
   if (
     bootstrapStatus?.required &&
     !joiningLicensedDatabase &&
@@ -331,6 +350,11 @@ export default function LoginPage() {
 
   return (
     <LoginFrame appName={appName} companyName={companyName}>
+      {bootstrapStatus?.keychainWarning ? (
+        <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-5 text-amber-100">
+          {bootstrapStatus.keychainWarning}
+        </div>
+      ) : null}
       <VisualProvider />
       <div className="flex items-center justify-end gap-2">
         <span className="login-chip inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium">

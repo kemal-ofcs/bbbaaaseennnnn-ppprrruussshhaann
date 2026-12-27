@@ -2691,7 +2691,7 @@ mod tests_alur {
                     client.query_one(sql, args).await.expect("terapkan");
                 }
             }
-            let hub = Connection::open(&hub).unwrap();
+            let hub = crate::mobile::sql_backend::open_local_hub(&hub).unwrap();
             let hitung = |sql: &str| -> i64 { hub.query_row(sql, [], |r| r.get(0)).unwrap() };
             assert_eq!(hitung("SELECT COUNT(*) FROM hr_kinerja_penilaian;"), 3);
             assert_eq!(hitung("SELECT COUNT(*) FROM hr_kinerja_keputusan WHERE diterima_cloud IS NULL;"), 0);

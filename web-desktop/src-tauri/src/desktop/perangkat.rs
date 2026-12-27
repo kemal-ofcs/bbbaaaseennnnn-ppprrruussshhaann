@@ -111,6 +111,7 @@ pub fn lupakan_database(state: &DesktopState) -> Result<(), CommandError> {
         .server_origin
         .write()
         .map_err(|_| CommandError::internal())? = super::config::UNCONFIGURED_ORIGIN.to_owned();
+    super::db_key::save_storage_mode_hint(&state.data_dir, "", state.local_hub_path().is_file());
     Ok(())
 }
 

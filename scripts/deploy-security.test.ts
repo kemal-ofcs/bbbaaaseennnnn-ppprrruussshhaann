@@ -200,7 +200,22 @@ describe("konfigurasi hardening deploy Tahap 2", () => {
     expect(aktif.aplikasi.PORT).toBe("3100");
     expect(aktif.aplikasi.HOSTNAME).toBe("127.0.0.1");
     expect(aktif.aplikasi.KOS_SECURITY_LOG_FILE).toContain("security.jsonl");
+    expect(aktif.aplikasi.KOS_SYNC_INTERNAL_URL).toBe("http://127.0.0.1:8090");
+    expect(
+      aktif.aplikasi.KOS_SYNC_INTERNAL_SECRET.length,
+    ).toBeGreaterThanOrEqual(32);
+    expect(aktif.sync.KOS_SYNC_BIND_ADDR).toBe("127.0.0.1:8090");
+    expect(aktif.sync.KOS_SYNC_INTERNAL_SECRET).toBe(
+      aktif.aplikasi.KOS_SYNC_INTERNAL_SECRET,
+    );
+    expect(aktif.sync.KOS_LICENSE_ENFORCED).toBe("1");
     expect(aktif.proxy.KOS_WAF_MODE).toBe("On");
+
+    const mulaiSrc = read("deploy/windows/mulai.mjs");
+    expect(mulaiSrc).toContain("perusahaan-sync-server");
+    const buildPaketSrc = read("scripts/build-paket.ts");
+    expect(buildPaketSrc).toContain("crates/perusahaan-sync-server/Cargo.toml");
+    expect(buildPaketSrc).toContain("perusahaan-sync-server.exe");
     expect(aktif.proxy.KOS_CADDY_SNIPPET_DIR).toBe(
       "C:/AbsensiPerusahaan/snippets",
     );

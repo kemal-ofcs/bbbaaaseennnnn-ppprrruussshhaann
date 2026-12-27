@@ -41,6 +41,7 @@ const filesToCopy = [
   "components/settings/PengamananCanaryCard.tsx",
   "components/settings/PasangServerKosp2Form.tsx",
   "components/settings/MigrasiServerAmanBanner.tsx",
+  "components/DbKeyRecoveryPanel.tsx",
   "components/ReleaseHardeningGuard.tsx",
   "lib/db.ts",
   "lib/db-schema.ts",

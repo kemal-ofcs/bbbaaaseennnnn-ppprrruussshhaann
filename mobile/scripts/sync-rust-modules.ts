@@ -38,6 +38,8 @@ const filesToSync = [
   "tls_pinning.rs",
   "sync_client.rs",
   "anti_tamper.rs",
+  // Tahap 4 (K-11): provider kripto SQLCipher, manajemen kunci OS, & auto-migrasi.
+  "db_key.rs",
   // Perjalanan driver: status turunan, urutan laporan, dan tanda tinjau wajib
   // identik dengan Desktop dan TS, karena HP driver dan dispatcher membaca
   // laporan yang sama.

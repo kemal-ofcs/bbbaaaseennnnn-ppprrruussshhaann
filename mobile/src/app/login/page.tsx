@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { BootstrapPanel } from "@/components/BootstrapPanel";
+import { DbKeyRecoveryPanel } from "@/components/DbKeyRecoveryPanel";
 import { LicenseActivationPanel } from "@/components/license/LicenseActivationPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -118,6 +119,7 @@ export default function LoginPage() {
   // Dibaca ulang setiap status database berubah: perangkat yang baru
   // bergabung ke database berlisensi menemukan lisensinya di sana.
   useEffect(() => {
+    if (bootstrapStatus?.dbRecovery?.required) return;
     if (bootstrapStatus) void refreshLicense();
   }, [bootstrapStatus, refreshLicense]);
   // Pemasangan baru meminta lisensi SEBELUM provisioning. HP milik lembaga
@@ -218,6 +220,24 @@ export default function LoginPage() {
     );
   }
 
+  if (!isAuthenticated && bootstrapStatus?.dbRecovery?.required) {
+    return (
+      <DbKeyRecoveryPanel
+        recovery={bootstrapStatus.dbRecovery}
+        onRecoveredForPairing={() => {
+          setJoiningLicensedDatabase(true);
+          setShowDatabaseSetup(false);
+          refreshBootstrapStatus();
+        }}
+        onRecoveredLocalBackup={() => {
+          setShowDatabaseSetup(false);
+          refreshBootstrapStatus();
+          void refreshLicense();
+        }}
+      />
+    );
+  }
+
   if (
     !isAuthenticated &&
     bootstrapStatus?.required &&
@@ -292,6 +312,11 @@ export default function LoginPage() {
 
   return (
     <div className="login-shell min-h-dvh flex flex-col">
+      {bootstrapStatus?.keychainWarning ? (
+        <div className="mx-4 mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-5 text-amber-100">
+          {bootstrapStatus.keychainWarning}
+        </div>
+      ) : null}
       {/* Hero selalu navy; `theme-invariant` menjaga isinya tetap palet gelap
           walau tema terang aktif. */}
       <header className="login-hero theme-invariant overflow-hidden px-6 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-16">

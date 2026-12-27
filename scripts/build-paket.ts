@@ -39,6 +39,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { parseArgs, parseEnv } from "node:util";
 import { assertNoSourceMapsInDir, versiSah } from "./build-images";
@@ -315,6 +316,43 @@ async function utama() {
 
   copyFileSync(nodeExe, path.join(folder, "runtime", "node.exe"));
   copyFileSync(lisensiNode, path.join(folder, "runtime", "LICENSE-node.txt"));
+  const cargoHome = process.env.CARGO_HOME ?? path.join(os.homedir(), ".cargo");
+  const remapFlags = [
+    `--remap-path-prefix=${rootDir}=/src`,
+    `--remap-path-prefix=${cargoHome}=/cargo`,
+  ].join(" ");
+  const existingRustFlags = (process.env.RUSTFLAGS ?? "").trim();
+  const syncEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    RUSTFLAGS: existingRustFlags
+      ? `${existingRustFlags} ${remapFlags}`
+      : remapFlags,
+  };
+  jalankan(
+    "cargo",
+    [
+      "build",
+      "--manifest-path",
+      "crates/perusahaan-sync-server/Cargo.toml",
+      "--profile",
+      "release-dist",
+    ],
+    rootDir,
+    syncEnv,
+  );
+  const syncBinSumber = path.join(
+    rootDir,
+    "target",
+    "release-dist",
+    "perusahaan-sync-server.exe",
+  );
+  if (!existsSync(syncBinSumber)) {
+    gagal(`Biner sync server tidak terbentuk di ${syncBinSumber}.`);
+  }
+  copyFileSync(
+    syncBinSumber,
+    path.join(folder, "runtime", "perusahaan-sync-server.exe"),
+  );
   jalankan(
     tar,
     [

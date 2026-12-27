@@ -305,6 +305,8 @@
     "allow-desktop-get-device-approval-status",
     "allow-desktop-cancel-device-pairing",
     "allow-desktop-migrate-to-app-server",
+    "allow-desktop-recover-reset-for-repairing",
+    "allow-desktop-recover-restore-local-backup",
     "allow-desktop-save-root-block-policy",
     "allow-desktop-get-device-security-status",
     "allow-desktop-list-devices",

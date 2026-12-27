@@ -1290,7 +1290,7 @@ mod tests {
                 reqwest::Client::new(),
             );
             turso.ensure_schema().await.expect("provisioning lokal");
-            let conn = rusqlite::Connection::open(&hub).expect("buka hub");
+            let conn = crate::mobile::sql_backend::open_local_hub(&hub).expect("buka hub");
             let tanggal = |hari: i64| -> String {
                 conn.query_row("SELECT date('now', '+7 hours', ?1 || ' days');", [hari], |r| r.get(0)).unwrap()
             };
@@ -1459,7 +1459,7 @@ mod tests_alur {
                 reqwest::Client::new(),
             );
             turso.ensure_schema().await.expect("provisioning lokal");
-            let cloud = rusqlite::Connection::open(&hub).expect("buka hub");
+            let cloud = crate::mobile::sql_backend::open_local_hub(&hub).expect("buka hub");
             let tanggal = |ubah: &str| -> String {
                 cloud.query_row("SELECT date('now', '+7 hours', ?1);", [ubah], |r| r.get(0)).unwrap()
             };

@@ -2,6 +2,7 @@ mod administration;
 #[cfg(feature = "tauri-runtime")]
 pub mod commands;
 pub mod config;
+pub mod db_key;
 pub mod face_match;
 pub mod hari_kerja;
 pub mod inventory;

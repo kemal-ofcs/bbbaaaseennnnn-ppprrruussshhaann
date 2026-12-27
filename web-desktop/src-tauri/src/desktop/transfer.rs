@@ -1077,7 +1077,7 @@ mod tests {
                 reqwest::Client::new(),
             );
             turso.ensure_schema().await.expect("provisioning lokal");
-            let conn = rusqlite::Connection::open(&hub).expect("buka hub");
+            let conn = crate::desktop::sql_backend::open_local_hub(&hub).expect("buka hub");
             conn.execute_batch(
                 "INSERT INTO master_data (id_unik, kode_karyawan, nama, divisi, jabatan_status, id_shift) VALUES
                    ('K1', 'EMP-1', 'Ana', 'Gudang', 'Staff', 1), ('K2', 'EMP-2', 'Budi', 'Gudang', 'Staff', 1),

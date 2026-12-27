@@ -1,6 +1,6 @@
 [package]
 name = "absensi_sppg_mobile"
-version = "0.1.0"
+version = "1.0.0"
 description = "SPPG Attendance Mobile App"
 authors = ["SPPG Team"]
 edition = "2021"
@@ -16,10 +16,11 @@ tauri-build = { version = "2.7.4", features = [] }
 dotenvy = "0.15.7"
 
 [features]
-default = ["tauri-runtime"]
+default = ["tauri-runtime", "local-sqlcipher", "os-keyring"]
 tauri-runtime = []
 os-keyring = []
 legacy-direct-db = []
+local-sqlcipher = []
 
 [dependencies]
 tokio = { version = "1", features = ["time"] }
@@ -33,7 +34,9 @@ tauri-plugin-log = "2"
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls-no-provider", "gzip", "brotli", "deflate"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "0.26"
-rusqlite = { version = "0.44.0", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled-sqlcipher"] }
+aes = "0.8"
+cbc = "0.1"
 sha2 = "0.10.9"
 # TOTP memakai SHA-1 (RFC 6238). Bukan pilihan gaya: Google Authenticator
 # mengabaikan parameter algorithm pada URI otpauth dan selalu memakai SHA-1,
@@ -57,6 +60,11 @@ obfstr = "0.4"
 # MachineGuid Windows untuk kode perangkat lisensi saat `cargo test` di PC.
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"
+
+# Kunci vault / SQLCipher di Credential Manager / Keychain saat dev/test di host
+# Windows/macOS. Tidak pernah ditarik saat build Android (Android memakai KeystoreBridge.kt).
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+keyring = { version = "3.6", features = ["windows-native", "apple-native"] }
 
 [dev-dependencies]
 # Hanya untuk tes: `ensure_schema` bersifat async, dan menguji provisioning

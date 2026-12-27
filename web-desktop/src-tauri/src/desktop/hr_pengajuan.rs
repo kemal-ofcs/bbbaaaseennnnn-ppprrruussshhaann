@@ -3840,7 +3840,7 @@ mod tests_alur {
                     client.query_one(sql, args).await.expect("terapkan");
                 }
             }
-            let hub = Connection::open(&hub).unwrap();
+            let hub = crate::desktop::sql_backend::open_local_hub(&hub).unwrap();
             assert_eq!(muat_berlaku(&hub, "2026-11-05", "2026-11-05").unwrap().len(), 1);
             let tanpa_jam: i64 = hub
                 .query_row("SELECT COUNT(*) FROM hr_pengajuan_keputusan WHERE diterima_cloud IS NULL;", [], |r| r.get(0))
@@ -3997,7 +3997,7 @@ mod tests_alur {
                     client.query_one(sql, args).await.expect("terapkan");
                 }
             }
-            let hub = Connection::open(&hub).unwrap();
+            let hub = crate::desktop::sql_backend::open_local_hub(&hub).unwrap();
             assert_eq!(muat_tukar(&hub, "2026-11-03", "2026-11-03").unwrap(), muat_tukar(&conn, "2026-11-03", "2026-11-03").unwrap());
             assert_eq!(muat_spl(&hub, "2026-11-01", "2026-11-30").unwrap(), spl);
             // Bentuk salah: tanpa statement (konflik), tidak pernah diterapkan.
@@ -4135,7 +4135,7 @@ mod tests_alur {
                     client.query_one(sql, args).await.expect("terapkan");
                 }
             }
-            let hub = Connection::open(&hub).unwrap();
+            let hub = crate::desktop::sql_backend::open_local_hub(&hub).unwrap();
             assert_eq!(muat_klaim(&hub, "9999-12-31").unwrap(), muat_klaim(&conn, "9999-12-31").unwrap());
             assert_eq!(muat_bayar(&hub).unwrap(), muat_bayar(&conn).unwrap());
             let jenis: i64 = hub

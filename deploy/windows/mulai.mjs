@@ -11,6 +11,7 @@
 //   node mulai.mjs --periksa  memeriksa `.env` lalu berhenti, tanpa menjalankan apa pun
 
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -62,11 +63,16 @@ export function susunLingkungan(isian, akar) {
   const portAplikasi = ambil("KOS_PORT_APP") || "3100";
   const portSync = ambil("KOS_PORT_SYNC") || "8090";
   const wafMode = ambil("KOS_WAF_MODE") || "On";
+  const syncInternalSecret =
+    ambil("KOS_SYNC_INTERNAL_SECRET") || randomBytes(24).toString("hex");
   if (!/^\d{2,5}$/.test(portAplikasi)) {
     masalah.push("KOS_PORT_APP harus berupa angka port.");
   }
   if (!/^\d{2,5}$/.test(portSync)) {
     masalah.push("KOS_PORT_SYNC harus berupa angka port.");
+  }
+  if (portSync === portAplikasi) {
+    masalah.push("KOS_PORT_SYNC tidak boleh sama dengan KOS_PORT_APP.");
   }
 
   // Alamat database kosong berarti berkas SQLite di folder `data/`. Jalurnya
@@ -90,6 +96,10 @@ export function susunLingkungan(isian, akar) {
         port: Number(portAplikasi),
         saran: "Ganti KOS_PORT_APP dengan port lain.",
       },
+      {
+        port: Number(portSync),
+        saran: "Ganti KOS_PORT_SYNC dengan port lain.",
+      },
     ],
     memakaiBerkas: databaseUrl.startsWith("file:"),
     aplikasi: {
@@ -101,6 +111,20 @@ export function susunLingkungan(isian, akar) {
       // Tepat satu proxy (Caddy) di depan aplikasi.
       KOS_TRUSTED_PROXY_HOPS: "1",
       KOS_SECURITY_LOG_FILE: path.join(akar, "log", "security.jsonl"),
+      KOS_SYNC_INTERNAL_URL: `http://127.0.0.1:${portSync}`,
+      KOS_SYNC_INTERNAL_SECRET: syncInternalSecret,
+    },
+    sync: {
+      KOS_SYNC_BIND_ADDR: `127.0.0.1:${portSync}`,
+      KOS_DATABASE_PROVIDER:
+        ambil("KOS_DATABASE_PROVIDER") ||
+        (databaseUrl.startsWith("file:") ? "local_file" : "self_hosted"),
+      KOS_DATABASE_URL: databaseUrl,
+      KOS_DATABASE_AUTH_TOKEN: ambil("KOS_DATABASE_AUTH_TOKEN"),
+      KOS_ALLOW_INSECURE_DATABASE: ambil("KOS_ALLOW_INSECURE_DATABASE") || "1",
+      KOS_SYNC_INTERNAL_SECRET: syncInternalSecret,
+      KOS_SECURITY_LOG_FILE: path.join(akar, "log", "security.jsonl"),
+      KOS_LICENSE_ENFORCED: "1",
     },
     proxy: {
       KOS_SITE_ADDRESS: alamat,
@@ -241,10 +265,23 @@ async function utama() {
   mkdirSync(path.join(root, "log"), { recursive: true });
   writeFileSync(berkasPid, String(process.pid), "utf8");
 
+  const node = path.join(root, "runtime", `node${exe}`);
+  const syncExe = path.join(root, "runtime", `perusahaan-sync-server${exe}`);
   const layanan = [
+    ...(existsSync(syncExe)
+      ? [
+          {
+            nama: "sync",
+            perintah: syncExe,
+            args: [],
+            cwd: root,
+            env: susunan.sync,
+          },
+        ]
+      : []),
     {
       nama: "aplikasi",
-      perintah: path.join(root, "runtime", `node${exe}`),
+      perintah: node,
       args: ["server.js"],
       cwd: path.join(root, "app"),
       env: susunan.aplikasi,
