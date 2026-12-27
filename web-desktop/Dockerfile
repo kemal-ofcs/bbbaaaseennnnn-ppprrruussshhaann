@@ -15,16 +15,18 @@
 # ==============================================================================
 
 # Tahap 1: dependensi
-FROM oven/bun:1.3-alpine AS deps
+FROM oven/bun:1.5-alpine AS deps
 WORKDIR /app
 
 COPY package.json bun.lock ./
+# `patchedDependencies` di package.json dibaca saat install.
+COPY patches ./patches
 # `postinstall` (salin model wajah) butuh `scripts/`, yang belum ada di tahap
 # ini; ia dijalankan di tahap build setelah `COPY . .`.
 RUN bun install --frozen-lockfile --ignore-scripts
 
 # Tahap 2: build
-FROM oven/bun:1.3-alpine AS builder
+FROM oven/bun:1.5-alpine AS builder
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -64,6 +66,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
+RUN mkdir -p /var/log/kos && chown node:node /var/log/kos
 
 USER node
 EXPOSE 3000

@@ -9,6 +9,26 @@ yang sama dengan server.
 
 ## Langkah pemasangan
 
+### Cara cepat (Wizard Otomatis — disarankan)
+
+1. Ekstrak folder ini ke lokasi tetap, misalnya `C:\AbsensiPerusahaan`. Jangan
+   menjalankannya dari dalam berkas zip.
+2. *(Opsional, bila butuh Cloudflare Tunnel atau Tailscale)* Klik kanan
+   **`Pasang-Prasyarat-Windows.cmd`** → **Run as administrator**.
+3. Klik kanan **`Siapkan.cmd`** → **Run as administrator**. Wizard akan
+   mendeteksi perangkat, IP LAN, CGNAT, dan port kosong, mengisi `.env`,
+   mengatur Windows Firewall, RDP, dan opsi menyala otomatis, lalu menyimpan
+   laporan ke `HASIL-SIAPKAN.txt`.
+4. Buka `https://<KOS_SITE_ADDRESS>/setup` di browser, kirim kode server
+   `S-...` untuk mendapatkan lisensi, isi token setup (`KOS_SETUP_TOKEN`), akun
+   Superadmin, dan teks lisensinya.
+5. Cetak atau salin **delapan kode pemulihan** yang tampil (hanya tampil
+   sekali).
+6. Kosongkan `KOS_SETUP_TOKEN=` di `.env`, jalankan `Hentikan.cmd`, lalu
+   `Mulai.cmd` lagi.
+
+### Cara manual (alternatif)
+
 1. Ekstrak folder ini ke lokasi tetap, misalnya `C:\AbsensiPerusahaan`. Jangan
    menjalankannya dari dalam berkas zip.
 2. Salin `.env.example` menjadi `.env`, lalu isi `KOS_SITE_ADDRESS` dan
@@ -43,6 +63,34 @@ aplikasi Desktop dan Mobile tidak bisa terhubung ke berkas itu.
 
 Bila Desktop atau Mobile juga dipakai, isi `KOS_DATABASE_URL` dengan alamat
 server database (libSQL di komputer lain dalam jaringan, atau Turso).
+
+## Keamanan Perimeter (WAF Bawaan Caddy)
+
+`runtime\caddy.exe` pada paket Windows memakai biner **Caddy resmi** yang
+dilengkapi aturan filter WAF ringan bawaan (`KOS_WAF_MODE=On`, 100% offline,
+bebas *false positive* Windows Defender): memblokir pola serangan umum (SQLi,
+XSS, Path Traversal), membatasi ukuran request body `12 MB`, membalas `404`
+polos pada URL pemindai otomatis (`/.env`, `/.git`, `/phpmyadmin`,
+`/backup.sql`, dll.), dan mencatat akses JSON ke `log\access.log`.
+
+- Bila teknisi perlu mendiagnosis dugaan *false positive*, ubah
+  `KOS_WAF_MODE=Off` di `.env`, mulai ulang aplikasi, lalu kembalikan ke
+  `KOS_WAF_MODE=On` setelah selesai.
+- Perlindungan **Coraza WAF + OWASP CRS penuh** dan auto-ban IP berbasis
+  **CrowdSec** (`--profile keamanan`) tersedia di paket Docker Linux untuk
+  server VPS yang terbuka ke internet.
+- Checklist pengamanan host Windows/Linux (BitLocker, firewall, VPN privat,
+  backup 3-2-1): lihat berkas `KEAMANAN-SERVER.md` di folder paket ini.
+
+## Akses dari luar kantor (Cloudflare Tunnel / Tailscale)
+
+- **Tailscale (internal staf tanpa domain):** pasang lewat
+  `Pasang-Prasyarat-Windows.cmd` → login Tailscale → isi `KOS_SITE_ADDRESS`
+  dengan IP Tailscale (`100.x.y.z`) → restart `Hentikan.cmd` lalu `Mulai.cmd`.
+- **Cloudflare Tunnel (pakai domain, tembus CGNAT):** pasang `cloudflared` lewat
+  `Pasang-Prasyarat-Windows.cmd`, lalu buat *Published application* yang
+  mengarah ke **`http://127.0.0.1:3100`** (sesuaikan bila `KOS_PORT_APP`
+  diubah). Pakai `http` (bukan `https`) dan biarkan `KOS_TLS=internal`.
 
 ## Peringatan sertifikat
 
@@ -101,17 +149,20 @@ ransomware. Karena itu:
 
 - `Mulai.cmd` langsung menutup: buka Command Prompt di folder ini, lalu jalankan
   `runtime\node.exe mulai.mjs --periksa`. Perintah itu menyebut isian `.env`
-  yang kurang.
+  yang kurang. *(Berkas `.env` yang disimpan Notepad dengan UTF-8 BOM sudah
+  ditangani otomatis.)*
 - Halaman tidak terbuka: lihat berkas di folder `log`. `proxy.log` untuk
   HTTPS, `aplikasi.log` untuk aplikasinya.
-- `Mulai.cmd` melapor "Port 443 sudah dipakai program lain": beri
-  `KOS_SITE_ADDRESS` port sendiri, misalnya `192.168.1.10:9443`, lalu buka
-  aplikasi di `https://192.168.1.10:9443`.
+- `Mulai.cmd` melapor "Port 443 sudah dipakai program lain": jalankan ulang
+  `Siapkan.cmd` (*Run as administrator*) atau beri `KOS_SITE_ADDRESS` port
+  sendiri, misalnya `192.168.1.10:9443`, lalu buka aplikasi di
+  `https://192.168.1.10:9443`.
 - Alamat aplikasi menampilkan halaman program lain (misalnya "Forbidden" dari
   Apache): penyebabnya sama, port 443 dipakai program itu. Jalan keluarnya
   sama dengan butir di atas.
 - `Mulai.cmd` melapor port 80 sudah dipakai: aplikasi tetap menyala, tetapi
   alamat yang tidak memakai port harus diketik lengkap dengan `https://`.
 - Terbuka di server tetapi tidak di komputer atau HP lain: pastikan perangkat
-  itu di jaringan yang sama, lalu izinkan `runtime\caddy.exe` di Windows
-  Firewall untuk jaringan privat.
+  itu di jaringan yang sama, ubah profil jaringan menjadi **Private network**,
+  lalu izinkan port Caddy dan `runtime\caddy.exe` di Windows Firewall untuk
+  jaringan privat.

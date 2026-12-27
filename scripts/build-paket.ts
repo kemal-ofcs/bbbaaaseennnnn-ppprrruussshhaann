@@ -57,7 +57,7 @@ const APLIKASI = [
  * (`SHASUMS256.txt` milik Node, `checksums.txt` milik Caddy).
  */
 const NODE_VERSI = "22.23.3";
-const CADDY_VERSI = "2.11.4";
+const CADDY_VERSI = "2.11.9";
 const UNDUHAN = {
   node: {
     berkas: `node-${NODE_VERSI}.exe`,
@@ -78,7 +78,7 @@ const UNDUHAN = {
     url: `https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSI}/caddy_${CADDY_VERSI}_windows_amd64.zip`,
     algoritme: "sha512",
     checksum:
-      "cd5ccfd86a4b40732cf715890d0dca5bf3f63adefec5a7914de85adf240c60ce7e5d2791631b88ef9758e46b23bb1730e020b9c5d696889740b284ffd4788e35",
+      "98753d5d42650383d00619ac70917a217141f9e92314185bf6c1b8b439cfcfdf8393da0ebb4675c8cb3b23d29a19aabe99dc5aca64fa1bfc3a1ba22509b06871",
   },
 } as const;
 
@@ -124,7 +124,11 @@ const dalamNodeModules = (relatif: string) =>
  */
 export function berkasTerlarang(daftar: string[]) {
   return daftar.filter((relatif) => {
-    if (relatif === ".env.example" || dalamNodeModules(relatif)) return false;
+    if (relatif === ".env.example") return false;
+    // Paket Windows dilarang memuat kamus Coraza / OWASP CRS di mana pun
+    // demi mencegah false positive Windows Defender.
+    if (/coraza|coreruleset|owasp[_-]?crs/i.test(relatif)) return true;
+    if (dalamNodeModules(relatif)) return false;
     const nama = relatif.slice(relatif.lastIndexOf("/") + 1);
     return nama.startsWith(".env") || /\.(ts|tsx|rs|map)$/.test(nama);
   });
@@ -164,6 +168,22 @@ function lingkunganBuild(workspace: string): NodeJS.ProcessEnv {
 }
 
 /**
+ * `http://localhost:3000` sama di setiap mesin dan tertulis di kode sebagai
+ * alamat cadangan, jadi bukan rahasia. Alamat loopback yang membawa kredensial
+ * atau query (`?authToken=`) tetap diperiksa.
+ */
+export function alamatLoopbackPolos(nilai: string) {
+  if (!URL.canParse(nilai)) return false;
+  const url = new URL(nilai);
+  return (
+    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
+    !url.username &&
+    !url.password &&
+    !url.search
+  );
+}
+
+/**
  * Nilai rahasia dari semua `.env` pengembang: token, password, dan alamat.
  * Dipakai untuk menyisir paket; hanya NAMA kuncinya yang pernah dicetak.
  */
@@ -177,7 +197,8 @@ function rahasiaPengembang() {
         if (
           nilai &&
           nilai.length >= 12 &&
-          /TOKEN|PASSWORD|SECRET|_KEY|_URL$/.test(kunci)
+          /TOKEN|PASSWORD|SECRET|_KEY|_URL$/.test(kunci) &&
+          !alamatLoopbackPolos(nilai)
         ) {
           rahasia.set(nilai, `${kunci} (${workspace})`);
         }
@@ -314,10 +335,32 @@ async function utama() {
 
   const deploy = path.join(rootDir, "deploy");
   copyFileSync(path.join(deploy, "Caddyfile"), path.join(folder, "Caddyfile"));
-  for (const berkas of readdirSync(path.join(deploy, "windows"))) {
+  copyFileSync(
+    path.join(deploy, "KEAMANAN-SERVER.md"),
+    path.join(folder, "KEAMANAN-SERVER.md"),
+  );
+  copyFileSync(
+    path.join(deploy, "Pasang-Prasyarat-Windows.cmd"),
+    path.join(folder, "Pasang-Prasyarat-Windows.cmd"),
+  );
+  copyFileSync(
+    path.join(deploy, "pasang-prasyarat-windows.ps1"),
+    path.join(folder, "pasang-prasyarat-windows.ps1"),
+  );
+  cpSync(
+    path.join(deploy, "windows", "snippets"),
+    path.join(folder, "snippets"),
+    {
+      recursive: true,
+    },
+  );
+  for (const entri of readdirSync(path.join(deploy, "windows"), {
+    withFileTypes: true,
+  })) {
+    if (!entri.isFile()) continue;
     copyFileSync(
-      path.join(deploy, "windows", berkas),
-      path.join(folder, berkas),
+      path.join(deploy, "windows", entri.name),
+      path.join(folder, entri.name),
     );
   }
 
@@ -385,7 +428,7 @@ async function utama() {
   console.log(`\nPaket Windows ${versi} siap diserahkan:`);
   console.log(`  ${zip} (${(statSync(zip).size / 1_048_576).toFixed(0)} MB)`);
   console.log(
-    `  ${semua.length} berkas, Node ${versiNode}, Caddy v${CADDY_VERSI}`,
+    `  ${semua.length} berkas, Node ${versiNode}, Caddy v${CADDY_VERSI} (WAF bawaan)`,
   );
   console.log(
     `  Disisir terhadap ${rahasia.size} nilai rahasia dari .env pengembang: bersih.`,

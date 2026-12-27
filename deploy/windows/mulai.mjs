@@ -38,6 +38,15 @@ function portDari(alamat) {
 }
 
 /**
+ * Baca isi berkas `.env` dengan menghapus UTF-8 BOM (`\uFEFF`) bila ada
+ * (Notepad / PowerShell sering menulis BOM sehingga kunci baris pertama tidak
+ * terbaca oleh `parseEnv`).
+ */
+export function parseEnvAman(isi) {
+  return parseEnv(String(isi ?? "").replace(/^\uFEFF/, ""));
+}
+
+/**
  * Susun lingkungan kedua proses dari isi `.env`. Mengembalikan daftar masalah
  * bila ada isian wajib yang kosong; pemanggil yang memutuskan berhenti.
  */
@@ -51,6 +60,7 @@ export function susunLingkungan(isian, akar) {
   // Bawaan 3100, bukan 3000: paket aplikasi KOS lain memakai 3000/3001, dan
   // keduanya bisa terpasang di komputer yang sama.
   const portAplikasi = ambil("KOS_PORT_APP") || "3100";
+  const wafMode = ambil("KOS_WAF_MODE") || "On";
   if (!/^\d{2,5}$/.test(portAplikasi)) {
     masalah.push("KOS_PORT_APP harus berupa angka port.");
   }
@@ -86,6 +96,7 @@ export function susunLingkungan(isian, akar) {
       KOS_DATABASE_URL: databaseUrl,
       // Tepat satu proxy (Caddy) di depan aplikasi.
       KOS_TRUSTED_PROXY_HOPS: "1",
+      KOS_SECURITY_LOG_FILE: path.join(akar, "log", "security.jsonl"),
     },
     proxy: {
       KOS_SITE_ADDRESS: alamat,
@@ -98,6 +109,17 @@ export function susunLingkungan(isian, akar) {
         ? "header Strict-Transport-Security max-age=31536000"
         : "",
       KOS_WEB_UPSTREAM: `127.0.0.1:${portAplikasi}`,
+      KOS_WAF_MODE: wafMode,
+      KOS_CADDY_ACCESS_LOG: path
+        .join(akar, "log", "access.log")
+        .replace(/\\/g, "/"),
+      KOS_CADDY_SNIPPET_DIR: (wafMode.toLowerCase() === "on"
+        ? path.join(akar, "snippets")
+        : path.join(akar, "data", "caddy-runtime")
+      ).replace(/\\/g, "/"),
+      KOS_CADDY_RUNTIME_DIR: path
+        .join(akar, "data", "caddy-runtime")
+        .replace(/\\/g, "/"),
       // Sertifikat disimpan di dalam paket, bukan di profil pengguna Windows,
       // supaya ikut tercadangkan bersama folder `data/`.
       XDG_DATA_HOME: path.join(akar, "data", "caddy"),
@@ -151,7 +173,7 @@ async function utama() {
     process.exit(1);
   }
   const susunan = susunLingkungan(
-    parseEnv(readFileSync(berkasEnv, "utf8")),
+    parseEnvAman(readFileSync(berkasEnv, "utf8")),
     root,
   );
   if (susunan.masalah.length > 0) {
@@ -210,6 +232,7 @@ async function utama() {
   }
 
   mkdirSync(path.join(root, "data"), { recursive: true });
+  mkdirSync(path.join(root, "data", "caddy-runtime"), { recursive: true });
   mkdirSync(path.join(root, "log"), { recursive: true });
   writeFileSync(berkasPid, String(process.pid), "utf8");
 
