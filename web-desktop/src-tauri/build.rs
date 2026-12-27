@@ -5,6 +5,7 @@ const DESKTOP_COMMANDS: &[&str] = &[
     "desktop_get_runtime_status",
     "desktop_get_license_status",
     "desktop_install_license",
+    "desktop_check_license_online",
     "desktop_get_bootstrap_status",
     "desktop_bootstrap_superadmin",
     "desktop_check_bootstrap_database",
@@ -392,6 +393,7 @@ fn main() {
     expose_build_value("TURSO_DATABASE_URL", &local);
     expose_build_value("TURSO_AUTH_TOKEN", &local);
     expose_build_value("SPPG_OFFLINE_AUTH_MAX_AGE_HOURS", &local);
+    expose_build_value("KOS_LICENSE_SERVER_URL", &local);
     expose_build_date();
 
     tauri_build::try_build(

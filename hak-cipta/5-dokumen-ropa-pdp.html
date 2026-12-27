@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Dokumen RoPA (Dokumentasi Kegiatan Pemrosesan Data Pribadi) - Manajemen Perusahaan</title>
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+
+<div class="kop">
+  <img src="../kos-logo/logo-full.svg" alt="Kemal Office Studio">
+  <div class="identitas">
+    <strong>KEMAL OFFICE STUDIO</strong>
+    Dokumentasi Kegiatan Pemrosesan Data Pribadi (RoPA)<br>
+    Sistem Elektronik: Manajemen Perusahaan (KBLI 58290)
+  </div>
+</div>
+
+<h1>Dokumentasi Kegiatan Pemrosesan Data Pribadi (RoPA)</h1>
+
+<table>
+  <tr><th style="width:28%">Atribut Dokumen</th><th>Keterangan</th></tr>
+  <tr><td>Nomor Dokumen</td><td>ROPA-PDP-KOS-002</td></tr>
+  <tr><td>Versi</td><td>1.0</td></tr>
+  <tr><td>Tanggal Berlaku</td><td>10 Desember 2026</td></tr>
+  <tr><td>Penyelenggara (PSE)</td><td>Kemal Office Studio</td></tr>
+  <tr><td>Sistem Elektronik</td><td>Manajemen Perusahaan (Web, Desktop Windows/macOS/Linux, dan Android)</td></tr>
+  <tr><td>Lokasi Pemrosesan</td><td>Jl. Seruni 1 Blok DA4, Mangunjaya, Tambun Selatan, Bekasi, Jawa Barat, Indonesia</td></tr>
+  <tr><td>Referensi Kebijakan</td><td>SOP-PDP-KOS-002 (Aturan Internal Pengelolaan PDP)</td></tr>
+</table>
+
+<div class="catatan">
+  <b>Catatan Pemetaan Peran:</b> Dokumen ini disusun mengacu pada format dokumentasi pemrosesan Panduan Asesmen Implementasi PDP Kementerian Kominfo/Komdigi (Poin 6.1). Pada skema pemasangan <i>self-hosted</i> di server perusahaan klien, perusahaan pemegang lisensi bertindak sebagai pengendali data atas data operasional karyawannya, sedangkan Kemal Office Studio bertindak sebagai penyelenggara sistem elektronik dan penyedia dukungan teknis sesuai perjanjian layanan.
+</div>
+
+<h2>Bagian 1 &mdash; Identitas Pengendali, Pejabat PDP (DPO), dan Perwakilan</h2>
+<table>
+  <tr>
+    <th style="width:24%">Peran</th>
+    <th style="width:22%">Nama</th>
+    <th style="width:24%">Alamat &amp; Negara</th>
+    <th style="width:14%">No. Telepon</th>
+    <th style="width:16%">Email</th>
+  </tr>
+  <tr>
+    <td><b>Pengendali Data Pribadi</b></td>
+    <td>Kemal Office Studio</td>
+    <td>Jl. Seruni 1 Blok DA4, Mangunjaya, Tambun Selatan, Bekasi, Jawa Barat, Indonesia</td>
+    <td>085846153092</td>
+    <td>kemalofficestudio@gmail.com</td>
+  </tr>
+  <tr>
+    <td><b>Pejabat / Petugas PDP (DPO)</b></td>
+    <td>Ciola Arjunior</td>
+    <td>Jl. Seruni 1 Blok DA4, Mangunjaya, Tambun Selatan, Bekasi, Jawa Barat, Indonesia</td>
+    <td>085846153092</td>
+    <td>kemalofficestudio@gmail.com</td>
+  </tr>
+  <tr>
+    <td><b>Perwakilan (Representative)</b></td>
+    <td>Ciola Arjunior (Kemal Office Studio)</td>
+    <td>Jl. Seruni 1 Blok DA4, Mangunjaya, Tambun Selatan, Bekasi, Jawa Barat, Indonesia</td>
+    <td>085846153092</td>
+    <td>kemalofficestudio@gmail.com</td>
+  </tr>
+</table>
+
+<h2>Bagian 2 &mdash; Deskripsi &amp; Rincian Kegiatan Pemrosesan</h2>
+<table>
+  <tr><th style="width:30%">Ringkasan Tindakan Pemrosesan</th><th>Keterangan</th></tr>
+  <tr><td>Nama Tindakan Pemrosesan</td><td>Pengelolaan Absensi, SDM, Penggajian, dan Operasional Perusahaan (Manajemen Perusahaan)</td></tr>
+  <tr><td>Tujuan Utama</td><td>Menyelenggarakan sistem administrasi karyawan, presensi, HRIS, penggajian, perjalanan driver, pembukuan, dan inventaris perusahaan.</td></tr>
+  <tr><td>Tujuan Pendukung 1</td><td>Pencatatan absensi karyawan berbasis kartu QR, foto bukti, dan pencocokan wajah opsional beserta audit kualitas absensi.</td></tr>
+  <tr><td>Tujuan Pendukung 2</td><td>Pengelolaan kepegawaian (HRIS), kontrak, cuti/izin/sakit, kinerja, rekrutmen, serta perhitungan gaji, lembur, PPh 21, dan BPJS.</td></tr>
+  <tr><td>Tujuan Pendukung 3</td><td>Pengelolaan surat jalan, pemantauan laporan perjalanan driver (foto &amp; GPS), serta perhitungan upah driver.</td></tr>
+  <tr><td>Tujuan Pendukung 4</td><td>Pengelolaan kasbon karyawan, pembukuan keuangan, serta stok dan mutasi inventaris perusahaan.</td></tr>
+  <tr><td>Tujuan Pendukung 5</td><td>Pengamanan akses berbasis peran (RBAC), autentikasi dua langkah (TOTP), verifikasi liveness pemulihan sandi, dan sinkronisasi luring&ndash;daring.</td></tr>
+</table>
+
+<h3>Daftar Rincian Kegiatan Pemrosesan Data Pribadi</h3>
+<table>
+  <tr>
+    <th style="width:9%">No.</th>
+    <th style="width:24%">Nama Kegiatan Pemrosesan</th>
+    <th style="width:12%">Tgl Dibuat / Diperbarui</th>
+    <th style="width:31%">Tujuan Pemrosesan Data</th>
+    <th style="width:15%">Dasar Legalitas</th>
+    <th style="width:9%">Data Spesifik</th>
+  </tr>
+  <tr>
+    <td>ROP-01</td>
+    <td>Presensi QR, Foto Bukti, Verifikasi Wajah Opsional &amp; Audit Absensi</td>
+    <td>10 Desember 2026</td>
+    <td>Pencatatan jam masuk/pulang karyawan secara akurat beserta foto bukti, verifikasi wajah opsional, dan deteksi anomali absensi.</td>
+    <td>Perjanjian kerja / layanan &amp; persetujuan</td>
+    <td><b>Ya</b></td>
+  </tr>
+  <tr>
+    <td>ROP-02</td>
+    <td>Pengelolaan SDM (HRIS), Identitas Karyawan, Kontrak, Kinerja, Rekrutmen &amp; Cuti</td>
+    <td>10 Desember 2026</td>
+    <td>Administrasi profil karyawan, cabang/divisi/jabatan, kontrak, dokumen kepegawaian, kinerja, rekrutmen, pelatihan, dan pengajuan cuti/izin/sakit.</td>
+    <td>Pelaksanaan kontrak kerja &amp; perjanjian layanan</td>
+    <td><b>Ya</b></td>
+  </tr>
+  <tr>
+    <td>ROP-03</td>
+    <td>Tata Kelola Penggajian, Lembur, PPh 21, BPJS, Transfer Bank &amp; Kasbon</td>
+    <td>10 Desember 2026</td>
+    <td>Perhitungan gaji per jam/harian, lembur berjenjang, tunjangan/potongan, PPh 21, BPJS, cicilan kasbon, slip gaji, dan berkas transfer bank.</td>
+    <td>Pelaksanaan kontrak kerja &amp; kepatuhan pajak/BPJS</td>
+    <td><b>Ya</b></td>
+  </tr>
+  <tr>
+    <td>ROP-04</td>
+    <td>Surat Jalan &amp; Lapor Perjalanan Driver (Foto &amp; Koordinat GPS)</td>
+    <td>10 Desember 2026</td>
+    <td>Pembuatan surat jalan, pelaporan tahap perjalanan driver dengan foto dan GPS, verifikasi anti-kecurangan, dan upah driver.</td>
+    <td>Pelaksanaan tugas kerja &amp; persetujuan</td>
+    <td><b>Tidak</b></td>
+  </tr>
+  <tr>
+    <td>ROP-05</td>
+    <td>Pembukuan Keuangan &amp; Manajemen Inventaris Aset Perusahaan</td>
+    <td>10 Desember 2026</td>
+    <td>Pencatatan jurnal umum, buku besar, neraca saldo, tutup buku, serta peminjaman, mutasi, dan kartu stok inventaris.</td>
+    <td>Perjanjian layanan &amp; administrasi perusahaan</td>
+    <td><b>Tidak</b></td>
+  </tr>
+  <tr>
+    <td>ROP-06</td>
+    <td>Layanan Notifikasi Internal (Telegram &amp; Email)</td>
+    <td>10 Desember 2026</td>
+    <td>Pengiriman pemberitahuan operasional dan pemulihan akses akun kepada operator/karyawan sesuai konfigurasi admin.</td>
+    <td>Pelaksanaan layanan &amp; instruksi admin</td>
+    <td><b>Tidak</b></td>
+  </tr>
+  <tr>
+    <td>ROP-07</td>
+    <td>Manajemen Akun Operator, Keamanan Akses (RBAC/TOTP/Liveness) &amp; Audit Log</td>
+    <td>10 Desember 2026</td>
+    <td>Pengaturan akun/peran (RBAC), TOTP 2FA, verifikasi wajah liveness saat reset sandi, pendaftaran perangkat, dan log audit.</td>
+    <td>Perjanjian layanan &amp; keamanan sistem</td>
+    <td><b>Ya</b></td>
+  </tr>
+</table>
+
+<h2>Bagian 3 &mdash; Inventaris Jenis Data Pribadi &amp; Jangka Waktu Penyimpanan</h2>
+<h3>3.1 Data Pribadi Bersifat Umum</h3>
+<table>
+  <tr>
+    <th style="width:28%">Kategori Data Umum</th>
+    <th style="width:48%">Deskripsi Data dalam Aplikasi</th>
+    <th style="width:24%">Jangka Waktu Simpan</th>
+  </tr>
+  <tr>
+    <td>Nama lengkap, jenis kelamin, dan identitas lainnya</td>
+    <td>Nama lengkap karyawan/pelamar/operator, jenis kelamin, tempat &amp; tanggal lahir, alamat domisili, email, no. HP, cabang, divisi, jabatan, shift, token QR, dan NIK/alamat KTP.</td>
+    <td>Selama masa aktif layanan + retensi min. 5 tahun</td>
+  </tr>
+  <tr>
+    <td>Informasi kehidupan privasi &amp; keluarga</td>
+    <td>Status tanggungan untuk keperluan perhitungan PTKP penggajian serta kontak darurat bila dicatat pada HRIS.</td>
+    <td>Selama masa aktif kerja + retensi min. 5 tahun</td>
+  </tr>
+  <tr>
+    <td>Informasi keadaan keuangan / ekonomi</td>
+    <td>Tarif gaji, komponen tunjangan &amp; potongan, lembur, PPh 21, NPWP, dan status pinjaman kasbon karyawan.</td>
+    <td>Min. 5 tahun (sesuai ketentuan administrasi/pajak)</td>
+  </tr>
+  <tr>
+    <td>Data koneksitas &amp; sistem</td>
+    <td>Username operator, hash kata sandi, secret TOTP, alamat IP terminal scanner, kode perangkat terdaftar, dan log audit aktivitas/reset password.</td>
+    <td>Selama akun aktif + masa retensi log audit (min. 5 tahun)</td>
+  </tr>
+  <tr>
+    <td>Data lokasi &amp; visual operasional</td>
+    <td>Koordinat GPS, stempel waktu, serta foto bukti tahap perjalanan pada modul Lapor Perjalanan Driver.</td>
+    <td>Foto perjalanan driver dibersihkan berkala tiap 90 hari; log perjalanan min. 5 tahun</td>
+  </tr>
+</table>
+
+<h3>3.2 Data Pribadi Bersifat Spesifik</h3>
+<table>
+  <tr>
+    <th style="width:30%">Kategori Data Spesifik</th>
+    <th style="width:16%">Status</th>
+    <th style="width:32%">Deskripsi / Keterangan</th>
+    <th style="width:22%">Jangka Waktu Simpan</th>
+  </tr>
+  <tr>
+    <td>Data dan informasi kesehatan</td>
+    <td><b>Diproses (Terbatas)</b></td>
+    <td>Nomor kepesertaan BPJS Kesehatan karyawan dan keterangan pengajuan cuti/izin sakit.</td>
+    <td>Selama masa aktif + retensi min. 5 tahun</td>
+  </tr>
+  <tr>
+    <td>Data biometrik</td>
+    <td><b>Diproses (Opsional)</b></td>
+    <td>Foto profil, foto bukti absensi, vektor pengenalan wajah opsional (1:1), dan verifikasi <i>liveness</i> pemulihan kata sandi.</td>
+    <td>Selama aktif / sesuai kebijakan retensi perusahaan</td>
+  </tr>
+  <tr>
+    <td>Data genetika</td>
+    <td>Tidak diproses</td>
+    <td>Tidak dikumpulkan maupun disimpan oleh sistem.</td>
+    <td>&mdash;</td>
+  </tr>
+  <tr>
+    <td>Kehidupan/orientasi seksual</td>
+    <td>Tidak diproses</td>
+    <td>Tidak dikumpulkan maupun disimpan oleh sistem.</td>
+    <td>&mdash;</td>
+  </tr>
+  <tr>
+    <td>Pandangan politik</td>
+    <td>Tidak diproses</td>
+    <td>Tidak dikumpulkan maupun disimpan oleh sistem.</td>
+    <td>&mdash;</td>
+  </tr>
+  <tr>
+    <td>Catatan kejahatan</td>
+    <td>Tidak diproses</td>
+    <td>Tidak dikumpulkan maupun disimpan oleh sistem.</td>
+    <td>&mdash;</td>
+  </tr>
+  <tr>
+    <td>Data anak</td>
+    <td>Tidak diproses</td>
+    <td>Aplikasi ditujukan untuk tenaga kerja/karyawan perusahaan dewasa; tidak mengelola data peserta didik anak.</td>
+    <td>&mdash;</td>
+  </tr>
+  <tr>
+    <td>Data keuangan pribadi</td>
+    <td><b>Diproses</b></td>
+    <td>Nomor &amp; nama rekening bank karyawan, rincian slip gaji, kasbon, dan berkas transfer bank.</td>
+    <td>Min. 5 tahun sesuai ketentuan pembukuan/pajak</td>
+  </tr>
+  <tr>
+    <td>Data suku/ras</td>
+    <td>Tidak diproses</td>
+    <td>Tidak dikumpulkan maupun disimpan oleh sistem.</td>
+    <td>&mdash;</td>
+  </tr>
+  <tr>
+    <td>Keikutsertaan organisasi masyarakat</td>
+    <td>Tidak diproses</td>
+    <td>Tidak dikumpulkan maupun disimpan oleh sistem.</td>
+    <td>&mdash;</td>
+  </tr>
+</table>
+
+<h2>Bagian 4 &mdash; Kategori Subjek Data, Penerima Data, &amp; Teknik Pengamanan</h2>
+<table>
+  <tr><th style="width:28%">Subjek / Pemilik Data</th><th>Deskripsi Kategori Subjek</th></tr>
+  <tr><td>Karyawan &amp; Staf Perusahaan</td><td>Pegawai tetap, kontrak, dan harian yang tercatat pada perusahaan pengguna aplikasi.</td></tr>
+  <tr><td>Driver / Kurir Perjalanan</td><td>Pengemudi yang menerima surat jalan dan mengirimkan laporan tahap perjalanan.</td></tr>
+  <tr><td>Pelamar Rekrutmen</td><td>Calon karyawan yang datanya dicatat pada modul rekrutmen HRIS.</td></tr>
+  <tr><td>Operator / HRD / Admin Perusahaan</td><td>Pengguna terotorisasi yang mengelola operasional, penggajian, dan pengaturan sistem perusahaan.</td></tr>
+</table>
+
+<table>
+  <tr><th style="width:28%">Penerima Data (<i>Recipient</i>)</th><th>Kategori &amp; Detail Akses</th></tr>
+  <tr><td>Unit Internal Perusahaan Terotorisasi</td><td>Pimpinan, bagian HRD/personalia, keuangan/penggajian, operasional/logistik, dan gudang sesuai hak akses RBAC masing-masing.</td></tr>
+  <tr><td>Pemilik Data (Karyawan)</td><td>Akses slip gaji dan data terkait melalui prosedur yang ditetapkan perusahaan.</td></tr>
+  <tr><td>Aparat Penegak Hukum / K&amp;L</td><td>Hanya apabila terdapat permintaan resmi yang sah secara hukum dan telah diverifikasi Pejabat PDP.</td></tr>
+  <tr><td>Penyedia Layanan Teknis (Opsional)</td><td>Gateway Telegram/Email atau infrastruktur cloud apabila diaktifkan oleh perusahaan, terikat ketentuan PDP tertulis.</td></tr>
+</table>
+
+<table>
+  <tr><th style="width:28%">Aspek Pengamanan</th><th>Teknik Pengamanan yang Diterapkan</th></tr>
+  <tr><td>Kontrol Akses &amp; Autentikasi</td><td>RBAC di UI dan server, hash kata sandi, dukungan 2FA (TOTP SHA-1), pembatasan percobaan login (<i>rate limit</i>), dan pencabutan sesi/perangkat.</td></tr>
+  <tr><td>Kriptografi &amp; Cadangan</td><td>Enkripsi kredensial perangkat <b>AES-256-GCM</b> + <b>Argon2id</b>, verifikasi lisensi <b>Ed25519</b>, komunikasi <b>HTTPS/TLS</b>, dan backup database terenkripsi.</td></tr>
+  <tr><td>Integritas &amp; Tata Kelola</td><td>Audit absensi, validasi anti-kecurangan GPS/jam perjalanan driver, pemeriksaan berkala tiap 6 bulan, serta SOP internal (<code>SOP-PDP-KOS-002</code>).</td></tr>
+</table>
+
+<h2>Bagian 5 &mdash; Transfer Data Internasional</h2>
+<table>
+  <tr>
+    <th style="width:22%">Transfer Data Lintas Negara</th>
+    <th style="width:18%">Penerima</th>
+    <th style="width:16%">Negara Tujuan</th>
+    <th style="width:44%">Dasar Hukum &amp; Keterangan</th>
+  </tr>
+  <tr>
+    <td><b>Tidak Ada</b></td>
+    <td>&mdash;</td>
+    <td>Indonesia (Domestik)</td>
+    <td>Seluruh pemrosesan dan penyimpanan basis data produksi dilakukan di wilayah hukum Republik Indonesia (konsisten dengan pendaftaran PSE Poin 8.1 = Tidak). Apabila di masa depan terdapat kebutuhan transfer ke luar negeri, wajib dilakukan pembaruan RoPA, persetujuan subjek data, serta pelaporan koordinasi kepada Komdigi.</td>
+  </tr>
+</table>
+
+<div class="ttd-grid">
+  <div class="ttd-kolom">
+    <p>Ditetapkan di: Bekasi<br>Pada tanggal: 10 Desember 2026</p>
+    <p><b>Pemilik / Pimpinan<br>Kemal Office Studio</b></p>
+    <div class="ttd-ruang"></div>
+    <p><b><u>Ciola Arjunior</u></b></p>
+  </div>
+  <div class="ttd-kolom">
+    <p>Disusun &amp; Diketahui oleh:<br>&nbsp;</p>
+    <p><b>Pejabat Pelindungan Data Pribadi<br>(DPO / Penanggung Jawab PDP)</b></p>
+    <div class="ttd-ruang"></div>
+    <p><b><u>Ciola Arjunior</u></b></p>
+  </div>
+</div>
+
+</body>
+</html>

@@ -113,6 +113,7 @@ const filesToCopy = [
   "components/perjalanan/UpahPanel.tsx",
   "components/perjalanan/rekapUpah.ts",
   "components/perjalanan/cetakTandaTerimaUpah.ts",
+  "components/PrivacyPolicyView.tsx",
   // Layar driver: kamera + GPS + stempel, laporan, dan ambil alih darurat.
   "components/perjalanan/DriverWorkspace.tsx",
 ];

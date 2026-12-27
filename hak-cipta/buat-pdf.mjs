@@ -86,6 +86,27 @@ siap.push({
   teks: gabungan,
 });
 
+const dokumenTerpisah = [
+  [
+    "4-aturan-internal-pdp.html",
+    "4-Aturan-Internal-PDP-Manajemen-Perusahaan.pdf",
+  ],
+  ["5-dokumen-ropa-pdp.html", "5-Dokumen-RoPA-PDP-Manajemen-Perusahaan.pdf"],
+  [
+    "6-sop-permintaan-aph.html",
+    "6-SOP-Permintaan-Akses-APH-Manajemen-Perusahaan.pdf",
+  ],
+  [
+    "7-pakta-integritas-pse.html",
+    "7-Pakta-Integritas-PSE-Manajemen-Perusahaan.pdf",
+  ],
+];
+for (const [html, pdf] of dokumenTerpisah) {
+  let teks = readFileSync(join(dir, html), "utf8");
+  teks = teks.replace("<head>", `<head>\n${base}`);
+  siap.push({ html, pdf, teks });
+}
+
 const profil = join(tmpdir(), `pdf-hak-cipta-${process.pid}`);
 for (const d of siap) {
   const sumber = join(sementara, d.html);
