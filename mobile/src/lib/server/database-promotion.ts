@@ -423,6 +423,9 @@ export const PROMOTION_EXCLUDED_TABLES: readonly string[] = [
   // Daftar akun jebakan Canary dan log keamanan bersifat khusus server cloud.
   "app_security_canary",
   "keamanan_log_kejadian",
+  // Sesi perangkat dan token pendaftaran pairing KOSP2 bersifat khusus server 3-tier.
+  "pairing_enrollment_token",
+  "sync_device_session",
 ];
 
 export interface UniqueCollision {

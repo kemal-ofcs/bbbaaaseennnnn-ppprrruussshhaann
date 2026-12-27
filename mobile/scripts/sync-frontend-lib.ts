@@ -37,8 +37,9 @@ const filesToCopy = [
   "components/AutoFotoCleanupRunner.tsx",
   // Audit keamanan P1b: daftar perangkat dan sakelar cabut (T-18).
   "components/PerangkatTerdaftarCard.tsx",
-  // Tahap 1 keamanan: akun jebakan Canary dan guard rilis Anti-RE.
+  // Tahap 1 & 3A keamanan: akun jebakan Canary, pairing KOSP2, dan guard rilis Anti-RE.
   "components/settings/PengamananCanaryCard.tsx",
+  "components/settings/PasangServerKosp2Form.tsx",
   "components/ReleaseHardeningGuard.tsx",
   "lib/db.ts",
   "lib/db-schema.ts",

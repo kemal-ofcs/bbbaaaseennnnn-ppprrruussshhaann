@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PasangServerKosp2Form } from "@/components/settings/PasangServerKosp2Form";
 import { Icon } from "@/components/ui/Icon";
 import { konfirmasiData } from "@/components/ui/KonfirmasiData";
 import { triggerHaptic } from "@/lib/client/haptics";
@@ -395,6 +396,13 @@ export function DatabaseConfigCard({
             </button>
           ) : null}
         </div>
+        <PasangServerKosp2Form
+          savedProvider={tursoUrl ? tursoProvider : null}
+          onSwitched={(pesan) => {
+            onNotify(pesan, 5000);
+            window.location.reload();
+          }}
+        />
       </div>
       {dialogKonfirmasi}
     </div>

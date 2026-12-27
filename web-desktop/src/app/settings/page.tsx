@@ -10,6 +10,7 @@ import { MailSettingsCard } from "@/components/MailSettingsCard";
 import { NotifikasiTelegramCard } from "@/components/NotifikasiTelegramCard";
 import { PasswordRecoveryCard } from "@/components/PasswordRecoveryCard";
 import { PerangkatTerdaftarCard } from "@/components/PerangkatTerdaftarCard";
+import { PasangServerKosp2Form } from "@/components/settings/PasangServerKosp2Form";
 import { PengamananCanaryCard } from "@/components/settings/PengamananCanaryCard";
 import { TransferBankCard } from "@/components/TransferBankCard";
 import { TwoFactorCard } from "@/components/TwoFactorCard";
@@ -2085,6 +2086,15 @@ export default function SettingsPage() {
                   ) : null}
                 </div>
               </form>
+              <div className="mt-5">
+                <PasangServerKosp2Form
+                  savedProvider={tursoUrl ? tursoProvider : null}
+                  onSwitched={(pesan) => {
+                    setFeedback({ type: "success", message: pesan });
+                    window.location.reload();
+                  }}
+                />
+              </div>
             </section>
           ) : null}
 

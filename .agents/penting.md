@@ -106,7 +106,7 @@ Dokumen ini memuat rangkuman prinsip, guard code, batasan terlarang, arsitektur 
 
 ## 7.1 Mode Database Lokal (offline-first tanpa server)
 
-- Provider ada **TIGA**, bukan dua: `turso`, `self_hosted`, dan `local_file`. Nilainya disimpan eksplisit dan tidak pernah ditebak dari bentuk URL.
+- Provider ada **EMPAT**: `turso`, `self_hosted`, `local_file`, dan `server_aplikasi` (alias Rust `AppServer` / `app_server`, 3-tier `perusahaan-sync-server`). Nilainya disimpan eksplisit dan tidak pernah ditebak dari bentuk URL.
 - Pada `local_file`, yang ditukar hanya **transport**-nya (`LocalTransport` di `sql_backend.rs`), bukan SQL-nya. `ensure_schema()` yang sama membangun database cloud maupun berkas lokal, sehingga drift antara keduanya mustahil secara struktural.
 - Perangkat memegang **DUA berkas terpisah**: `desktop-security.db` (operasional + outbox) dan `sppg-hub.db` (berperan sebagai cloud). Mutasi lokal hanya menyentuh yang pertama; hub baru terisi lewat `push_outbox`.
 - Karena `export_database` dan promosi ke cloud sama-sama membaca **hub**, outbox yang tidak pernah terkuras berarti cadangan dan migrasi kehilangan data tanpa satu pun pesan error.

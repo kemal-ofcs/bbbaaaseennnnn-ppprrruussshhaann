@@ -75,6 +75,20 @@ pub enum DatabaseProvider {
     /// akan mengubah arti data yang sudah tersimpan di perangkat pelanggan.
     #[serde(alias = "localFile", alias = "local-file", alias = "file")]
     LocalFile,
+    /// Server aplikasi 3-tier (`perusahaan-sync-server`), terhubung via pairing `KOSP2`.
+    #[serde(
+        rename = "server_aplikasi",
+        alias = "app_server",
+        alias = "appServer",
+        alias = "app-server"
+    )]
+    AppServer,
+}
+
+/// Apakah mode 2-tier langsung (`turso` / `self_hosted`) masih diizinkan.
+/// Pada Tahap 3A selalu aktif untuk transisi; akan dikunci ke debug/feature di Tahap 3B.
+pub fn legacy_direct_db_allowed() -> bool {
+    true
 }
 
 impl DatabaseProvider {
@@ -87,11 +101,17 @@ impl DatabaseProvider {
         matches!(self, Self::LocalFile)
     }
 
+    /// Apakah perangkat terhubung melalui `perusahaan-sync-server` (3-tier).
+    pub fn is_app_server(self) -> bool {
+        matches!(self, Self::AppServer)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Turso => "turso",
             Self::SelfHosted => "self_hosted",
             Self::LocalFile => "local_file",
+            Self::AppServer => "server_aplikasi",
         }
     }
 
@@ -100,6 +120,7 @@ impl DatabaseProvider {
             Self::Turso => "Turso Cloud",
             Self::SelfHosted => "Server Database Sendiri",
             Self::LocalFile => "Database Lokal (Tanpa Server)",
+            Self::AppServer => "Server Perusahaan (3-Tier Aman)",
         }
     }
 }
@@ -205,7 +226,9 @@ pub fn normalize_database_url(
     // `libsql://` dan `ws(s)://` hanyalah ejaan lain dari endpoint HTTP yang
     // sama. Server libSQL self-hosted kerap dicetak dengan salah satu bentuk itu
     // di dokumentasinya, jadi keduanya diterima dan dipetakan ke http(s).
-    let https_url_str = if let Some(stripped) = trimmed.strip_prefix("libsql://") {
+    let https_url_str = if provider.is_app_server() {
+        trimmed.to_owned()
+    } else if let Some(stripped) = trimmed.strip_prefix("libsql://") {
         format!("https://{stripped}")
     } else if let Some(stripped) = trimmed.strip_prefix("wss://") {
         format!("https://{stripped}")
@@ -221,6 +244,7 @@ pub fn normalize_database_url(
             match provider {
                 DatabaseProvider::Turso => "Format URL database Turso tidak valid (contoh: libsql://db-name.turso.io atau https://db-name.turso.io).",
                 DatabaseProvider::SelfHosted => "Format URL server database tidak valid (contoh: http://192.168.1.10:8080 atau https://db.kantor-anda.com).",
+                DatabaseProvider::AppServer => "Format URL server aplikasi tidak valid (contoh: https://absensi.perusahaan-anda.co.id).",
                 // Tidak terjangkau: mode lokal sudah kembali di awal fungsi.
                 DatabaseProvider::LocalFile => "Mode Database Lokal tidak memakai URL.",
             },
@@ -230,7 +254,11 @@ pub fn normalize_database_url(
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(CommandError::new(
             "TURSO_URL_INVALID",
-            "URL database harus memakai protokol libsql://, https://, atau http://.",
+            if provider.is_app_server() {
+                "URL server aplikasi harus memakai protokol https:// (atau http:// untuk pengujian jaringan privat)."
+            } else {
+                "URL database harus memakai protokol libsql://, https://, atau http://."
+            },
         ));
     }
     if parsed.host_str().is_none() || !parsed.username().is_empty() || parsed.password().is_some() {
@@ -252,6 +280,9 @@ pub fn normalize_database_url(
             // LAN, jadi HTTP polos diizinkan pada build rilis sekalipun. Di luar
             // jaringan privat, pengguna harus menyatakan risikonya secara sadar.
             DatabaseProvider::SelfHosted => is_private || allow_insecure_transport,
+            DatabaseProvider::AppServer => {
+                is_private && (cfg!(debug_assertions) || allow_insecure_transport)
+            }
             DatabaseProvider::LocalFile => true,
         };
         if !allowed {
@@ -261,6 +292,9 @@ pub fn normalize_database_url(
                 }
                 DatabaseProvider::SelfHosted => {
                     "Alamat server ini berada di luar jaringan privat, sehingga HTTP polos akan mengirim Auth Token dan data absensi tanpa enkripsi. Pasang HTTPS di server (misalnya lewat Caddy/Nginx), pakai alamat LAN/VPN, atau centang \"Izinkan koneksi tanpa enkripsi\" bila Anda menerima risikonya."
+                }
+                DatabaseProvider::AppServer => {
+                    "Alamat server aplikasi wajib memakai HTTPS agar sesi perangkat dan data perusahaan tetap terenkripsi."
                 }
                 DatabaseProvider::LocalFile => "Mode Database Lokal tidak memakai URL.",
             };
@@ -282,10 +316,26 @@ pub struct TursoConfig {
     /// dan `auth_token` — tetap terbaca apa adanya setelah aplikasi diperbarui.
     #[serde(default)]
     pub provider: DatabaseProvider,
-    /// Hanya bermakna untuk [`DatabaseProvider::SelfHosted`]: izin eksplisit
-    /// memakai HTTP polos ke host di luar jaringan privat.
+    /// Hanya bermakna untuk [`DatabaseProvider::SelfHosted`] (atau pengujian
+    /// lokal [`DatabaseProvider::AppServer`]).
     #[serde(default)]
     pub allow_insecure_transport: bool,
+    /// Kredensial khusus mode 3-tier (`DatabaseProvider::AppServer`).
+    /// Selalu disimpan di vault terenkripsi dan tidak pernah memuat token DB.
+    #[serde(default)]
+    pub device_secret: String,
+    #[serde(default)]
+    pub access_token: String,
+    #[serde(default)]
+    pub refresh_token: String,
+    #[serde(default)]
+    pub tls_mode: String,
+    #[serde(default)]
+    pub tls_pins: Vec<String>,
+    #[serde(default)]
+    pub pin_public_key: String,
+    #[serde(default)]
+    pub pin_issued_at: i64,
 }
 
 impl TursoConfig {
@@ -299,10 +349,38 @@ impl TursoConfig {
             database_url,
             auth_token,
             provider,
-            // Flag ini tidak punya arti di luar mode server sendiri; memaksanya
-            // `false` mencegah nilai basi ikut aktif kalau pengguna berpindah
-            // balik ke Turso lalu kembali lagi ke server sendiri.
-            allow_insecure_transport: provider.is_self_hosted() && allow_insecure_transport,
+            allow_insecure_transport: (provider.is_self_hosted() || provider.is_app_server())
+                && allow_insecure_transport,
+            device_secret: String::new(),
+            access_token: String::new(),
+            refresh_token: String::new(),
+            tls_mode: String::new(),
+            tls_pins: Vec::new(),
+            pin_public_key: String::new(),
+            pin_issued_at: 0,
+        }
+    }
+
+    /// Konfigurasi mode 3-tier (`server_aplikasi`): selalu nol token DB.
+    pub fn app_server(
+        server_url: String,
+        device_secret: String,
+        tls_mode: String,
+        tls_pins: Vec<String>,
+        allow_insecure_transport: bool,
+    ) -> Self {
+        Self {
+            database_url: server_url,
+            auth_token: String::new(),
+            provider: DatabaseProvider::AppServer,
+            allow_insecure_transport,
+            device_secret,
+            access_token: String::new(),
+            refresh_token: String::new(),
+            tls_mode,
+            tls_pins,
+            pin_public_key: String::new(),
+            pin_issued_at: 0,
         }
     }
 
@@ -362,7 +440,7 @@ impl TursoConfig {
         match self.provider {
             DatabaseProvider::Turso => true,
             // Tidak ada jaringan, tidak ada pihak yang perlu diyakinkan.
-            DatabaseProvider::LocalFile => false,
+            DatabaseProvider::LocalFile | DatabaseProvider::AppServer => false,
             DatabaseProvider::SelfHosted => self.normalized_url().ok().is_some_and(|url| {
                 url.scheme() == "https"
                     && !is_private_network_host(url.host_str().unwrap_or_default())
@@ -387,6 +465,10 @@ pub struct DatabaseConfigView {
     pub provider_label: String,
     pub allow_insecure_transport: bool,
     pub auth_token_saved: bool,
+    pub tls_mode: Option<String>,
+    pub tls_pin_count: usize,
+    pub legacy_direct_db_allowed: bool,
+    pub is_legacy_direct_db: bool,
 }
 
 impl DatabaseConfigView {
@@ -394,21 +476,46 @@ impl DatabaseConfigView {
         Self {
             configured: false,
             database_url: String::new(),
-            provider: DatabaseProvider::Turso.as_str().to_owned(),
-            provider_label: DatabaseProvider::Turso.label().to_owned(),
+            provider: DatabaseProvider::AppServer.as_str().to_owned(),
+            provider_label: DatabaseProvider::AppServer.label().to_owned(),
             allow_insecure_transport: false,
             auth_token_saved: false,
+            tls_mode: None,
+            tls_pin_count: 0,
+            legacy_direct_db_allowed: legacy_direct_db_allowed(),
+            is_legacy_direct_db: false,
         }
     }
 
     pub fn from_config(config: &TursoConfig) -> Self {
+        let is_app_server = config.provider.is_app_server();
+        let auth_token_saved = if is_app_server {
+            !config.device_secret.trim().is_empty()
+        } else {
+            !config.auth_token.trim().is_empty()
+        };
         Self {
             configured: true,
             database_url: config.database_url.clone(),
             provider: config.provider.as_str().to_owned(),
             provider_label: config.provider.label().to_owned(),
             allow_insecure_transport: config.allow_insecure_transport,
-            auth_token_saved: !config.auth_token.trim().is_empty(),
+            auth_token_saved,
+            tls_mode: if is_app_server && !config.tls_mode.trim().is_empty() {
+                Some(config.tls_mode.clone())
+            } else {
+                None
+            },
+            tls_pin_count: if is_app_server {
+                config.tls_pins.len()
+            } else {
+                0
+            },
+            legacy_direct_db_allowed: legacy_direct_db_allowed(),
+            is_legacy_direct_db: matches!(
+                config.provider,
+                DatabaseProvider::Turso | DatabaseProvider::SelfHosted
+            ),
         }
     }
 }
@@ -1106,6 +1213,9 @@ impl TursoClient {
                     }
                     // Tidak terjangkau: mode lokal sudah kembali di atas.
                     DatabaseProvider::LocalFile => "Mode Database Lokal tidak memakai Auth Token.",
+                    DatabaseProvider::AppServer => {
+                        "Mode Server Aplikasi memakai sesi perangkat, bukan Auth Token database."
+                    }
                 },
             ));
         }
@@ -1740,11 +1850,57 @@ impl TursoClient {
                     platform TEXT NOT NULL DEFAULT '',
                     operator_terakhir TEXT,
                     terakhir_terlihat TEXT NOT NULL,
+                    status_persetujuan TEXT NOT NULL DEFAULT 'disetujui',
+                    disetujui_pada TEXT,
+                    disetujui_oleh TEXT,
                     dicabut_pada TEXT,
                     dicabut_oleh TEXT,
                     alasan_cabut TEXT,
+                    device_secret_hash TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL
                 );"#,
+                vec![],
+            ),
+            // v52: sync server 3-tier (cloud-only). Tidak masuk SNAPSHOT_TABLES.
+            Statement::new(
+                r#"CREATE TABLE IF NOT EXISTS sync_device_session (
+                    session_id TEXT PRIMARY KEY,
+                    kode_perangkat TEXT NOT NULL,
+                    operator_id INTEGER NOT NULL,
+                    refresh_token_hash TEXT NOT NULL UNIQUE,
+                    permission_revision INTEGER NOT NULL,
+                    root_terdeteksi INTEGER NOT NULL DEFAULT 0 CHECK (root_terdeteksi IN (0, 1)),
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    last_seen_at TEXT NOT NULL,
+                    revoked_at TEXT,
+                    revoked_reason TEXT,
+                    FOREIGN KEY (kode_perangkat) REFERENCES perangkat_terdaftar(kode_perangkat) ON DELETE CASCADE,
+                    FOREIGN KEY (operator_id) REFERENCES master_operator(id) ON DELETE CASCADE
+                );"#,
+                vec![],
+            ),
+            Statement::new(
+                "CREATE INDEX IF NOT EXISTS idx_sync_device_session_device ON sync_device_session(kode_perangkat);",
+                vec![],
+            ),
+            Statement::new(
+                "CREATE INDEX IF NOT EXISTS idx_sync_device_session_operator ON sync_device_session(operator_id);",
+                vec![],
+            ),
+            Statement::new(
+                r#"CREATE TABLE IF NOT EXISTS pairing_enrollment_token (
+                    token_hash TEXT PRIMARY KEY,
+                    dibuat_oleh TEXT NOT NULL,
+                    expires_at INTEGER NOT NULL,
+                    used_at TEXT,
+                    used_by_device TEXT,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );"#,
+                vec![],
+            ),
+            Statement::new(
+                "CREATE INDEX IF NOT EXISTS idx_pairing_enrollment_expires ON pairing_enrollment_token(expires_at);",
                 vec![],
             ),
             // Notifikasi grup Telegram (v33, cloud-only, `telegram.rs`). Token
@@ -4081,6 +4237,11 @@ impl TursoClient {
             ("master_operator", "password_recovery_created_at", "ALTER TABLE master_operator ADD COLUMN password_recovery_created_at TEXT;"),
             // Langkah TOTP terakhir yang dipakai login (v50, temuan T-26).
             ("master_operator", "totp_last_step", "ALTER TABLE master_operator ADD COLUMN totp_last_step INTEGER;"),
+            // v52: persetujuan pairing dan kredensial perangkat 3-tier (cloud-only).
+            ("perangkat_terdaftar", "status_persetujuan", "ALTER TABLE perangkat_terdaftar ADD COLUMN status_persetujuan TEXT NOT NULL DEFAULT 'disetujui';"),
+            ("perangkat_terdaftar", "disetujui_pada", "ALTER TABLE perangkat_terdaftar ADD COLUMN disetujui_pada TEXT;"),
+            ("perangkat_terdaftar", "disetujui_oleh", "ALTER TABLE perangkat_terdaftar ADD COLUMN disetujui_oleh TEXT;"),
+            ("perangkat_terdaftar", "device_secret_hash", "ALTER TABLE perangkat_terdaftar ADD COLUMN device_secret_hash TEXT NOT NULL DEFAULT '';"),
             ("app_role", "require_totp", "ALTER TABLE app_role ADD COLUMN require_totp INTEGER NOT NULL DEFAULT 0;"),
             // Keamanan absensi per role (schema versi 13): foto bukti wajib dan
             // pembatasan alamat IP. Keduanya nonaktif secara bawaan supaya
@@ -4782,6 +4943,17 @@ impl TursoClient {
             vec![],
         )
         .await?;
+        // v52: sync server 3-tier (cloud-only: perangkat_terdaftar + sync_device_session + pairing_enrollment_token).
+        self.query_one(
+            "INSERT OR IGNORE INTO schema_migration (version, name, applied_at) VALUES (52, 'sync-server-3-tier', datetime('now'));",
+            vec![],
+        )
+        .await?;
+        self.query_one(
+            "INSERT OR IGNORE INTO schema_migration (version, name, applied_at) VALUES (-2049, 'sync-server-3-tier-v1', datetime('now'));",
+            vec![],
+        )
+        .await?;
 
         Ok(())
     }
@@ -5042,7 +5214,7 @@ impl TursoClient {
         Ok(())
     }
 
-    pub(crate) async fn ensure_schema_current(&self) -> Result<(), CommandError> {
+    pub async fn ensure_schema_current(&self) -> Result<(), CommandError> {
         let cache_key = self.base_url.as_str().to_owned();
         if schema_verified_cache()
             .lock()
@@ -5060,7 +5232,7 @@ impl TursoClient {
                 // Sentinel WAJIB dinaikkan setiap kali ensure_schema menambah
                 // tabel atau kolom — nilainya di sini dan pada INSERT di atas
                 // harus selalu sama.
-                "SELECT COUNT(*) AS total FROM schema_migration WHERE version = -2048;",
+                "SELECT COUNT(*) AS total FROM schema_migration WHERE version = -2049;",
                 vec![],
             )
             .await
@@ -7603,7 +7775,7 @@ async fn insert_log_if_missing(
     Ok(())
 }
 
-fn canonical_sync_route(domain: &str, operation: &str) -> Option<(&'static str, &'static str)> {
+pub fn canonical_sync_route(domain: &str, operation: &str) -> Option<(&'static str, &'static str)> {
     let route = match (domain.trim(), operation.trim()) {
         ("employee", "create") => ("employee", "create"),
         ("employee", "update") => ("employee", "update"),
@@ -13337,7 +13509,7 @@ mod tests {
                      DROP TABLE drv_upah_bayar_baris;
                      DROP TRIGGER IF EXISTS trg_jejak_drv_laporan_upd; DROP TRIGGER IF EXISTS trg_jejak_drv_laporan_del; DROP TRIGGER IF EXISTS trg_append_only_drv_laporan_upd; DROP TRIGGER IF EXISTS trg_append_only_drv_laporan_del;
                      ALTER TABLE drv_laporan DROP COLUMN lokasi_palsu;
-                     DELETE FROM schema_migration WHERE version IN (35, 36, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (35, 36, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -13381,7 +13553,7 @@ mod tests {
                      ALTER TABLE hr_pengajuan DROP COLUMN id_shift_asal;
                      ALTER TABLE hr_pengajuan DROP COLUMN id_shift_tukar;
                      DELETE FROM hr_jenis_pengajuan WHERE id_jenis IN ('jns-lembur', 'jns-tukar-shift', 'jns-dinas-luar');
-                     DELETE FROM schema_migration WHERE version IN (38, 39, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (38, 39, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -13427,7 +13599,7 @@ mod tests {
                      ALTER TABLE hr_pengajuan_keputusan DROP COLUMN nominal_disetujui;
                      DELETE FROM hr_jenis_pengajuan WHERE kelompok = 'Reimburse';
                      DELETE FROM keu_akun WHERE id_akun = 'akun-beban-reimburse';
-                     DELETE FROM schema_migration WHERE version IN (39, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (39, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -13578,7 +13750,7 @@ mod tests {
                      DROP TABLE hr_keluar_alasan;
                      DROP TRIGGER IF EXISTS trg_jejak_master_data_upd; DROP TRIGGER IF EXISTS trg_jejak_master_data_del; DROP TRIGGER IF EXISTS trg_append_only_master_data_upd; DROP TRIGGER IF EXISTS trg_append_only_master_data_del;
                      ALTER TABLE master_data DROP COLUMN id_keluar;
-                     DELETE FROM schema_migration WHERE version IN (40, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (40, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -13809,7 +13981,7 @@ mod tests {
                     "DROP TABLE hr_kinerja_template; DROP TABLE hr_kinerja_aspek;
                      DROP TABLE hr_kinerja_jabatan; DROP TABLE hr_kinerja_penilaian;
                      DROP TABLE hr_kinerja_nilai; DROP TABLE hr_kinerja_keputusan;
-                     DELETE FROM schema_migration WHERE version IN (41, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (41, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -13857,7 +14029,7 @@ mod tests {
                 .execute_batch(
                     "DROP TABLE hr_lowongan; DROP TABLE hr_pelamar; DROP TABLE hr_pelamar_tahap;
                      DROP TABLE hr_pelamar_berkas; DROP TABLE hr_pelatihan; DROP TABLE hr_pelatihan_peserta;
-                     DELETE FROM schema_migration WHERE version IN (42, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (42, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -13907,7 +14079,7 @@ mod tests {
                      ALTER TABLE hr_pelatihan DROP COLUMN id_rencana;
                      INSERT INTO hr_pelatihan (id_pelatihan, nama, tanggal_mulai, tanggal_selesai, biaya, dicatat_oleh)
                        VALUES ('plt-lama', 'K3 Dasar', '2026-03-02', '2026-03-03', 1500000, 'hrd');
-                     DELETE FROM schema_migration WHERE version IN (43, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (43, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -13959,7 +14131,7 @@ mod tests {
             connection
                 .execute_batch(
                     "DROP TABLE app_bank; DROP TABLE app_bank_rekening; DROP TABLE app_bank_format;
-                     DELETE FROM schema_migration WHERE version IN (44, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (44, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -13988,7 +14160,7 @@ mod tests {
             connection
                 .execute_batch(
                     "UPDATE app_bank SET nama = 'Bank BCA', kode = NULL WHERE id_bank = 'bnk-014';
-                     DELETE FROM schema_migration WHERE version IN (44, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (44, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("sunting bank bawaan");
             client.ensure_schema_current().await.expect("skema dijalankan ulang");
@@ -14044,7 +14216,7 @@ mod tests {
                        VALUES ('bpjs-jht-emp', 'JHT_EMP', 'JHT Karyawan', 2.0, NULL, '2024-01-01');
                      DROP TRIGGER IF EXISTS trg_jejak_payroll_components_upd; DROP TRIGGER IF EXISTS trg_jejak_payroll_components_del; DROP TRIGGER IF EXISTS trg_append_only_payroll_components_upd; DROP TRIGGER IF EXISTS trg_append_only_payroll_components_del;
                      ALTER TABLE payroll_components DROP COLUMN dasar_bpjs;
-                     DELETE FROM schema_migration WHERE version IN (45, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (45, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -14160,7 +14332,7 @@ mod tests {
                      ALTER TABLE payroll_components DROP COLUMN basis_persen;
                      DROP TRIGGER IF EXISTS trg_jejak_master_data_upd; DROP TRIGGER IF EXISTS trg_jejak_master_data_del; DROP TRIGGER IF EXISTS trg_append_only_master_data_upd; DROP TRIGGER IF EXISTS trg_append_only_master_data_del;
                      ALTER TABLE master_data DROP COLUMN created_at;
-                     DELETE FROM schema_migration WHERE version IN (48, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (48, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database v47");
 
@@ -14263,7 +14435,7 @@ mod tests {
                      ALTER TABLE master_data DROP COLUMN id_divisi;
                      ALTER TABLE master_data DROP COLUMN id_jabatan;
                      ALTER TABLE master_data DROP COLUMN id_atasan;
-                     DELETE FROM schema_migration WHERE version IN (36, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);
+                     DELETE FROM schema_migration WHERE version IN (36, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);
                      INSERT INTO master_data (id_unik, kode_karyawan, nama, divisi, jabatan_status, id_shift) VALUES
                        ('K1', 'K1', 'Ana', 'Gudang', 'Staff', 1),
                        ('K2', 'K2', 'Budi', ' gudang ', '-', 1);
@@ -14336,7 +14508,7 @@ mod tests {
                 .execute_batch(
                     "DROP TABLE personil_wajah;
                      ALTER TABLE absensi_foto DROP COLUMN wajah_vonis;
-                     DELETE FROM schema_migration WHERE version IN (-2015, -2016, -2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (-2015, -2016, -2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -14376,7 +14548,7 @@ mod tests {
                      DROP TABLE inventory_barang;
                      DROP TABLE inventory_mutasi;
                      DROP TABLE inventory_unit;
-                     DELETE FROM schema_migration WHERE version IN (-2016, -2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (-2016, -2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -14415,7 +14587,7 @@ mod tests {
                     "DROP TABLE keu_akun;
                      DROP TABLE keu_jurnal;
                      DROP TABLE keu_jurnal_baris;
-                     DELETE FROM schema_migration WHERE version IN (-2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (-2017, -2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -14455,7 +14627,7 @@ mod tests {
                     "DROP TABLE keu_pinjaman;
                      DROP TABLE keu_pinjaman_mutasi;
                      DROP TABLE keu_pinjaman_tunda;
-                     DELETE FROM schema_migration WHERE version IN (-2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (-2018, -2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -14492,7 +14664,7 @@ mod tests {
             connection
                 .execute_batch(
                     "DROP TABLE keu_tutup_buku;
-                     DELETE FROM schema_migration WHERE version IN (-2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (-2019, -2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 
@@ -14530,7 +14702,7 @@ mod tests {
                     "ALTER TABLE tbl_shift DROP COLUMN hari_kerja;
                      INSERT INTO tbl_shift (kode_shift, nama_shift, jam_masuk, jam_pulang, jam_kerja_normal_menit)
                      VALUES (77, 'Lama', '07:00', '15:00', 480);
-                     DELETE FROM schema_migration WHERE version IN (-2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048);",
+                     DELETE FROM schema_migration WHERE version IN (-2020, -2021, -2022, -2023, -2024, -2025, -2026, -2027, -2028, -2029, -2030, -2031, -2032, -2033, -2034, -2035, -2036, -2037, -2038, -2039, -2040, -2041, -2042, -2043, -2044, -2045, -2046, -2047, -2048, -2049);",
                 )
                 .expect("siapkan database lama");
 

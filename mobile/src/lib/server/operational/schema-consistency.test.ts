@@ -61,7 +61,8 @@ describe("Schema Consistency & Zero-Drift Guard", () => {
         'hr_lowongan', 'hr_pelamar', 'hr_pelamar_tahap', 'hr_pelamar_berkas', 'hr_pelatihan', 'hr_pelatihan_peserta',
         'hr_pelatihan_anggaran', 'hr_pelatihan_rencana',
         'app_bank', 'app_bank_rekening', 'app_bank_format', 'jejak_mutasi', 'perangkat_terdaftar',
-        'app_security_canary', 'keamanan_log_kejadian'
+        'app_security_canary', 'keamanan_log_kejadian',
+        'sync_device_session', 'pairing_enrollment_token'
       );
     `);
     const tableCount = Number(tablesRes.rows[0]?.count ?? 0);

@@ -371,6 +371,9 @@ done
 SETUP_TOKEN="$(ambil_env_lama KOS_SETUP_TOKEN)"
 [ -z "$SETUP_TOKEN" ] && SETUP_TOKEN="$(buat_acak_b64)"
 
+SYNC_INTERNAL_SECRET="$(ambil_env_lama KOS_SYNC_INTERNAL_SECRET)"
+[ -z "$SYNC_INTERNAL_SECRET" ] && SYNC_INTERNAL_SECRET="$(buat_acak_b64)"
+
 CS_API_KEY="$(ambil_env_lama KOS_CROWDSEC_API_KEY)"
 if [ "$CROWDSEC_AKTIF" -eq 1 ] && [ -z "$CS_API_KEY" ]; then
   CS_API_KEY="$(buat_acak_hex)"
@@ -402,6 +405,7 @@ if perbarui_env_kunci "$ENV_FILE" "KOS_SITE_ADDRESS" "$KOS_SITE_ADDRESS" \
   && perbarui_env_kunci "$ENV_FILE" "KOS_TLS" "$KOS_TLS" \
   && perbarui_env_kunci "$ENV_FILE" "KOS_HSTS" "$KOS_HSTS" \
   && perbarui_env_kunci "$ENV_FILE" "KOS_SETUP_TOKEN" "$SETUP_TOKEN" \
+  && perbarui_env_kunci "$ENV_FILE" "KOS_SYNC_INTERNAL_SECRET" "$SYNC_INTERNAL_SECRET" \
   && perbarui_env_kunci "$ENV_FILE" "KOS_WAF_MODE" "On" \
   && perbarui_env_kunci "$ENV_FILE" "KOS_CROWDSEC_ENABLED" "$CROWDSEC_AKTIF" \
   && perbarui_env_kunci "$ENV_FILE" "KOS_CROWDSEC_API_KEY" "$CS_API_KEY"; then
@@ -654,7 +658,7 @@ else
     # Bila ada image yang belum dimuat dan berkas .tar tersedia di folder ini,
     # muat otomatis agar teknisi tidak gagal karena lupa `docker load`.
     IMAGE_KURANG=0
-    for IMG_KEY in KOS_WEB_IMAGE KOS_PROXY_IMAGE; do
+    for IMG_KEY in KOS_WEB_IMAGE KOS_PROXY_IMAGE KOS_SYNC_IMAGE; do
       IMG_VAL="$(ambil_env_lama "$IMG_KEY")"
       if [ -n "$IMG_VAL" ] && ! docker image inspect "$IMG_VAL" >/dev/null 2>&1; then
         IMAGE_KURANG=1

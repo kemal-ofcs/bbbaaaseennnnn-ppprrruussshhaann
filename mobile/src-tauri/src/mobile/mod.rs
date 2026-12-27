@@ -36,6 +36,12 @@ mod transfer;
 pub mod telegram;
 // Pengamanan akun jebakan Canary: SALINAN `desktop/keamanan_canary.rs` oleh sync-rust-modules.ts.
 pub mod keamanan_canary;
+// Anti-repackaging, anti-Frida, dan deteksi root hybrid (K-9).
+pub mod anti_tamper;
+// Pairing kode koneksi KOSP2 / KOSP1 dan TLS Pinning TOFU.
+pub mod pairing;
+pub mod sync_client;
+pub mod tls_pinning;
 // Lisensi offline Ed25519: SALINAN `desktop/license.rs` oleh sync-rust-modules.ts.
 pub mod license;
 pub mod models;

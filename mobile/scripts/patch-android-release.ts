@@ -247,6 +247,51 @@ if (izinHilang.length > 0) {
   berubah = true;
 }
 
+// 3b. Visibilitas paket untuk penyerahan tautan & deteksi aplikasi
+const blokQueries = `    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="tel" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="whatsapp" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
+
+`;
+
+if (!isiManifest.includes("<queries>")) {
+  const titikSisipQueries = isiManifest.indexOf("<application");
+  if (titikSisipQueries < 0) {
+    keluarDenganPesan(
+      "Tag `<application` tidak ditemukan saat memasang blok <queries>.",
+    );
+  }
+  isiManifest =
+    isiManifest.slice(0, titikSisipQueries) +
+    blokQueries +
+    isiManifest.slice(titikSisipQueries);
+  writeFileSync(manifest, isiManifest);
+  berubah = true;
+}
+
+// Matikan backup cloud Android agar vault token & device_id tidak ikut tersalin.
+if (!/android:allowBackup="false"/.test(isiManifest)) {
+  isiManifest = isiManifest.replace(
+    /<application(?![^>]*android:allowBackup)/,
+    '<application\n        android:allowBackup="false"',
+  );
+  writeFileSync(manifest, isiManifest);
+  berubah = true;
+}
+
 // 4. Nama aplikasi di peluncur Android
 //
 // `productName` di `tauri.conf.json` hanya dibaca saat `tauri android init`
@@ -355,7 +400,12 @@ if (existsSync(mainActivityPath)) {
     pastikanImportWebView();
     isiActivity = isiActivity.replace(
       "super.onCreate(savedInstanceState)",
-      "super.onCreate(savedInstanceState)\n    WebView.setWebContentsDebuggingEnabled(true)",
+      "super.onCreate(savedInstanceState)\n    if (BuildConfig.DEBUG) {\n      WebView.setWebContentsDebuggingEnabled(true)\n    }",
+    );
+  } else if (!isiActivity.includes("BuildConfig.DEBUG")) {
+    isiActivity = isiActivity.replace(
+      /^[ \t]*WebView\.setWebContentsDebuggingEnabled\(true\)/m,
+      "    if (BuildConfig.DEBUG) {\n      WebView.setWebContentsDebuggingEnabled(true)\n    }",
     );
   }
 
@@ -485,6 +535,113 @@ if (isiProps !== isiPropsAwal) {
   berubah = true;
 }
 
+// 4e. Network Security Config (tolak User CA & blokir HTTP cleartext)
+const networkSecurityXmlPath = join(
+  akarMobile,
+  "src-tauri/gen/android/app/src/main/res/xml/network_security_config.xml",
+);
+const NETWORK_SECURITY_CONFIG_XML = `<?xml version="1.0" encoding="utf-8"?>
+<!-- Dipasang & diverifikasi oleh mobile/scripts/patch-android-release.ts. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
+`;
+if (
+  !existsSync(networkSecurityXmlPath) ||
+  readFileSync(networkSecurityXmlPath, "utf8") !== NETWORK_SECURITY_CONFIG_XML
+) {
+  mkdirSync(dirname(networkSecurityXmlPath), { recursive: true });
+  writeFileSync(networkSecurityXmlPath, NETWORK_SECURITY_CONFIG_XML);
+  berubah = true;
+}
+
+if (
+  !isiManifest.includes(
+    'android:networkSecurityConfig="@xml/network_security_config"',
+  )
+) {
+  isiManifest = isiManifest.replace(
+    /<application(?![^>]*android:networkSecurityConfig)/,
+    '<application\n        android:networkSecurityConfig="@xml/network_security_config"',
+  );
+  writeFileSync(manifest, isiManifest);
+  berubah = true;
+}
+
+// 4f. Jembatan Kotlin Anti-Repackaging & Anti-Debugger (SecurityBridge.kt)
+const securityBridgePath = join(
+  akarMobile,
+  "src-tauri/gen/android/app/src/main/java",
+  ...identifier.split("."),
+  "SecurityBridge.kt",
+);
+const SECURITY_BRIDGE_KT = `package ${identifier}
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Debug
+import java.security.MessageDigest
+
+/**
+ * Jembatan JNI tipis untuk verifikasi tanda tangan APK & deteksi debugger aktif.
+ * Dihasilkan ulang & diverifikasi oleh mobile/scripts/patch-android-release.ts.
+ */
+object SecurityBridge {
+  @JvmStatic
+  fun getSigningCertSha256(context: Context): String {
+    return try {
+      val pm = context.packageManager
+      val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val info = pm.getPackageInfo(
+          context.packageName,
+          PackageManager.GET_SIGNING_CERTIFICATES
+        )
+        val signingInfo = info.signingInfo ?: return ""
+        val signers = if (signingInfo.hasMultipleSigners()) {
+          signingInfo.apkContentsSigners
+        } else {
+          signingInfo.signingCertificateHistory
+        }
+        if (signers.isEmpty()) return ""
+        signers[0].toByteArray()
+      } else {
+        @Suppress("DEPRECATION")
+        val info = pm.getPackageInfo(
+          context.packageName,
+          PackageManager.GET_SIGNATURES
+        )
+        @Suppress("DEPRECATION")
+        val signatures = info.signatures
+        if (signatures == null || signatures.isEmpty()) return ""
+        signatures[0].toByteArray()
+      }
+      val digest = MessageDigest.getInstance("SHA-256").digest(certBytes)
+      digest.joinToString("") { "%02x".format(it) }
+    } catch (_: Exception) {
+      ""
+    }
+  }
+
+  @JvmStatic
+  fun isDebuggerConnected(): Boolean {
+    return Debug.isDebuggerConnected() || Debug.waitingForDebugger()
+  }
+}
+`;
+if (
+  !existsSync(securityBridgePath) ||
+  readFileSync(securityBridgePath, "utf8") !== SECURITY_BRIDGE_KT
+) {
+  mkdirSync(dirname(securityBridgePath), { recursive: true });
+  writeFileSync(securityBridgePath, SECURITY_BRIDGE_KT);
+  berubah = true;
+}
+
 // 5. Verifikasi ulang seluruh berkas hasil tambalan
 const gradleAkhir = readFileSync(gradle, "utf8");
 const releaseAkhir = blokRelease.exec(gradleAkhir)?.[2] ?? "";
@@ -517,6 +674,56 @@ for (const baris of deklarasiIzin) {
     gagal.push(
       `AndroidManifest.xml: ${namaDeklarasi(baris)} tidak dideklarasikan — kamera/lokasi ditolak tanpa dialog`,
     );
+  }
+}
+if (!manifestAkhir.includes("<queries>")) {
+  gagal.push(
+    "AndroidManifest.xml: blok <queries> hilang — tombol WhatsApp/telepon tidak menemukan aplikasi tujuan",
+  );
+}
+if (!/android:allowBackup="false"/.test(manifestAkhir)) {
+  gagal.push(
+    'AndroidManifest.xml: `android:allowBackup="false"` tidak terpasang — vault token ikut backup cloud',
+  );
+}
+if (
+  !manifestAkhir.includes(
+    'android:networkSecurityConfig="@xml/network_security_config"',
+  )
+) {
+  gagal.push(
+    'AndroidManifest.xml: `android:networkSecurityConfig="@xml/network_security_config"` belum terpasang — User CA MITM tidak diblokir',
+  );
+}
+if (!existsSync(networkSecurityXmlPath)) {
+  gagal.push("res/xml/network_security_config.xml tidak ditemukan");
+} else {
+  const nscAkhir = readFileSync(networkSecurityXmlPath, "utf8");
+  if (!nscAkhir.includes('cleartextTrafficPermitted="false"')) {
+    gagal.push(
+      'network_security_config.xml: `cleartextTrafficPermitted="false"` belum aktif',
+    );
+  }
+  if (!nscAkhir.includes('<certificates src="system" />')) {
+    gagal.push(
+      'network_security_config.xml: `<certificates src="system" />` wajib ada',
+    );
+  }
+  if (/src\s*=\s*"user"/.test(nscAkhir)) {
+    gagal.push(
+      'network_security_config.xml: `<certificates src="user" />` DILARANG pada build rilis',
+    );
+  }
+}
+if (!existsSync(securityBridgePath)) {
+  gagal.push("SecurityBridge.kt tidak ditemukan");
+} else {
+  const bridgeAkhir = readFileSync(securityBridgePath, "utf8");
+  if (!bridgeAkhir.includes("getSigningCertSha256")) {
+    gagal.push("SecurityBridge.kt: `getSigningCertSha256` hilang");
+  }
+  if (!bridgeAkhir.includes("isDebuggerConnected")) {
+    gagal.push("SecurityBridge.kt: `isDebuggerConnected` hilang");
   }
 }
 if (!/isMinifyEnabled\s*=\s*false/.test(releaseAkhir)) {
@@ -587,6 +794,14 @@ if (!existsSync(mainActivityPath)) {
   const activityAkhir = readFileSync(mainActivityPath, "utf8");
   if (!/override\s+fun\s+onWebViewCreate\s*\(/.test(activityAkhir)) {
     gagal.push("MainActivity.kt: `onWebViewCreate` belum terpasang");
+  }
+  if (
+    activityAkhir.includes("setWebContentsDebuggingEnabled") &&
+    !activityAkhir.includes("BuildConfig.DEBUG")
+  ) {
+    gagal.push(
+      "MainActivity.kt: `setWebContentsDebuggingEnabled` wajib dijaga `if (BuildConfig.DEBUG)`",
+    );
   }
   if (
     !activityAkhir.includes("setOnLongClickListener") ||

@@ -24,11 +24,12 @@ function walkFiles(dir: string, prefix = ""): string[] {
 }
 
 describe("konfigurasi hardening deploy Tahap 2", () => {
-  test("isiNamaImage mengisi KOS_WEB_IMAGE dan KOS_PROXY_IMAGE", () => {
+  test("isiNamaImage mengisi KOS_WEB_IMAGE, KOS_PROXY_IMAGE, dan KOS_SYNC_IMAGE", () => {
     const contoh = read("deploy/.env.example");
     const hasil = isiNamaImage(contoh, "2.3.0");
     expect(hasil).toContain("KOS_WEB_IMAGE=absensi-perusahaan-web:2.3.0");
     expect(hasil).toContain("KOS_PROXY_IMAGE=absensi-perusahaan-proxy:2.3.0");
+    expect(hasil).toContain("KOS_SYNC_IMAGE=absensi-perusahaan-sync:2.3.0");
   });
 
   test("semua image Docker, Dockerfile, dan aturan Coraza terkunci & sesuai rute perusahaan", () => {
@@ -52,6 +53,11 @@ describe("konfigurasi hardening deploy Tahap 2", () => {
     expect(compose).toContain("/dev/tcp/127.0.0.1/8080");
     expect(compose).toContain("database.internal");
     expect(compose).toContain("perusahaan-crowdsec");
+    expect(compose).toContain("perusahaan-sync");
+    expect(compose).toContain("KOS_SYNC_IMAGE");
+    expect(compose).toContain("KOS_SYNC_INTERNAL_URL=http://sync:8090");
+    expect(compose).toContain("KOS_SYNC_INTERNAL_SECRET");
+    expect(existsSync(path.join(rootDir, "deploy/sync/Dockerfile"))).toBe(true);
 
     const corazaConf = read("deploy/proxy/coraza/coraza.conf");
     expect(corazaConf).not.toContain("(?!");
@@ -113,6 +119,7 @@ describe("konfigurasi hardening deploy Tahap 2", () => {
     expect(caddyfile).toContain('respond "" 404');
     expect(caddyfile).toContain("format json");
     expect(caddyfile).toContain("handle /_internal/*");
+    expect(caddyfile).toContain("handle /_sync/*");
     expect(caddyfile).toContain("handle @decoy_paths");
   });
 
@@ -400,7 +407,6 @@ describe("konfigurasi hardening deploy Tahap 2", () => {
       ["KOS_PUBLIC_", "ADDRESS"].join(""),
       ["KOS_PUBLIC_", "IMAGE"].join(""),
       ["KOS_PORT_", "SITUS"].join(""),
-      ["KOS_PORT_", "SYNC"].join(""),
     ];
     const deployFiles = walkFiles(path.join(rootDir, "deploy"));
     const hits: string[] = [];

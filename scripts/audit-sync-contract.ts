@@ -283,6 +283,9 @@ const expectedCloudOnlyTables = [
   // Tahap 1 keamanan (v51): akun jebakan Canary & log kejadian keamanan, server saja.
   "app_security_canary",
   "keamanan_log_kejadian",
+  // Tahap 3A (v52): sesi perangkat & token pendaftaran pairing KOSP2, server saja.
+  "pairing_enrollment_token",
+  "sync_device_session",
 ].sort();
 
 // Kolom DDL yang sengaja tidak didaftarkan pada SNAPSHOT_TABLES.columns.

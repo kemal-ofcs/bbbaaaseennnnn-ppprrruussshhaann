@@ -74,10 +74,10 @@
 		}
 		# Coraza WAF + OWASP CRS (image Docker) atau WAF ringan bawaan Caddy (Windows).
 		import {$KOS_CADDY_SNIPPET_DIR:/etc/caddy/snippets}/site-*.caddy
-		# Slot Tahap 3 (perusahaan-sync-server):
-		# handle /_sync/* {
-		# 	reverse_proxy {$KOS_SYNC_UPSTREAM:sync:8090}
-		# }
+		# Sinkronisasi 3-tier (perusahaan-sync-server).
+		handle /_sync/* {
+			reverse_proxy {$KOS_SYNC_UPSTREAM:sync:8090}
+		}
 		encode gzip
 		reverse_proxy {$KOS_WEB_UPSTREAM:web:3000}
 	}

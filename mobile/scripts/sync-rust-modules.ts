@@ -33,6 +33,11 @@ const filesToSync = [
   "telegram.rs",
   // Pengamanan akun jebakan Canary & log kejadian keamanan (v51).
   "keamanan_canary.rs",
+  // Arsitektur 3-tier: pairing KOSP2, TLS Pinning TOFU, klien sync server, dan anti-tamper.
+  "pairing.rs",
+  "tls_pinning.rs",
+  "sync_client.rs",
+  "anti_tamper.rs",
   // Perjalanan driver: status turunan, urutan laporan, dan tanda tinjau wajib
   // identik dengan Desktop dan TS, karena HP driver dan dispatcher membaca
   // laporan yang sama.

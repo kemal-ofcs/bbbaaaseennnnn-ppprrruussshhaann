@@ -841,7 +841,7 @@ fn hardware_id() -> Option<String> {
 
 /// `Settings.Secure.ANDROID_ID` lewat JNI. JavaVM dan Activity diambil dari
 /// tao (diekspor Tauri, `doc(hidden)`): tanpa plugin Kotlin dan dependensi baru.
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "tauri-runtime"))]
 fn android_id() -> Option<String> {
     use tauri::tao::platform::android::prelude::{jni, main_android_context, JObject, JString};
 
@@ -977,6 +977,177 @@ fn product_public_key() -> Vec<u8> {
     .unwrap_or_default()
 }
 
+pub fn product_public_key_bytes() -> [u8; 32] {
+    let decoded = product_public_key();
+    let mut key = [0u8; 32];
+    if decoded.len() == 32 {
+        key.copy_from_slice(&decoded);
+    }
+    key
+}
+
+pub fn build_date_str() -> &'static str {
+    BUILD_DATE
+}
+
+pub fn instance_code_from_id(raw_id: &str) -> String {
+    device_code('S', raw_id)
+}
+
+/// Evaluasi lisensi versi Web self-hosted. Cermin `evaluateWebLicense` di
+/// `web-desktop/src/lib/server/license.ts`.
+pub fn evaluate_web_with_directive(
+    text: Option<&str>,
+    public_key: &[u8],
+    instance_code: &str,
+    host: Option<&str>,
+    build_date: &str,
+    today: &str,
+    directive_text: Option<&str>,
+) -> Evaluation {
+    let blocked =
+        |state: LicenseState, message: String, payload: Option<LicensePayload>| Evaluation {
+            state,
+            read_only_reason: None,
+            message: Some(message),
+            payload,
+            directive_action: None,
+            directive_message: None,
+            directive_due_date: None,
+        };
+    let Some(text) = text.map(str::trim).filter(|text| !text.is_empty()) else {
+        return blocked(
+            LicenseState::Missing,
+            format!("Server ini belum memiliki lisensi. Kirim kode server di bawah kepada {LICENSE_ISSUER} untuk mendapatkannya."),
+            None,
+        );
+    };
+    if public_key.iter().all(|byte| *byte == 0) {
+        return blocked(
+            LicenseState::Invalid,
+            format!(
+                "Build aplikasi ini belum diberi public key lisensi. Hubungi {LICENSE_ISSUER}."
+            ),
+            None,
+        );
+    }
+    let license = match parse_license(text, public_key) {
+        Ok(license) => license,
+        Err(reason) => {
+            return blocked(
+                LicenseState::Invalid,
+                format!("Lisensi tidak sah: {reason}"),
+                None,
+            )
+        }
+    };
+    let Some(web_instance) = license.web_instance.as_deref() else {
+        return blocked(
+            LicenseState::DeviceNotListed,
+            format!(
+                "Lisensi {} belum mencakup versi Web. Kirim kode server ini ({instance_code}) kepada {LICENSE_ISSUER} untuk ditambahkan.",
+                license.holder
+            ),
+            Some(license),
+        );
+    };
+    if web_instance != instance_code {
+        return blocked(
+            LicenseState::DeviceNotListed,
+            format!(
+                "Server ini ({instance_code}) tidak terdaftar di lisensi {}. Kirim kode server ini kepada {LICENSE_ISSUER} untuk ditambahkan.",
+                license.holder
+            ),
+            Some(license),
+        );
+    }
+    if !license.websites.is_empty() {
+        let host_ok = host.is_some_and(|h| license.websites.iter().any(|w| w == h));
+        if !host_ok {
+            return blocked(
+                LicenseState::DeviceNotListed,
+                format!(
+                    "Alamat {} tidak tercantum di lisensi {}. Buka aplikasi lewat alamat yang terdaftar, atau minta {LICENSE_ISSUER} menambahkan alamat ini.",
+                    host.unwrap_or("ini"),
+                    license.holder
+                ),
+                Some(license),
+            );
+        }
+    }
+
+    let directive = directive_text
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .and_then(|raw| parse_directive(raw, public_key).ok())
+        .filter(|d| d.license_id == license.id);
+
+    if let Some(ref d) = directive {
+        if d.action == DirectiveAction::Revoked {
+            return Evaluation {
+                state: LicenseState::Revoked,
+                read_only_reason: None,
+                message: Some(revoked_message(d.message.as_deref())),
+                payload: Some(license),
+                directive_action: Some(d.action),
+                directive_message: d.message.clone(),
+                directive_due_date: d.due_date.clone(),
+            };
+        }
+    }
+    if let Some(until) = license.valid_until.as_deref() {
+        if today > until {
+            return Evaluation {
+                state: LicenseState::ReadOnly,
+                read_only_reason: Some(ReadOnlyReason::Expired),
+                message: Some(expired_message(until)),
+                payload: Some(license),
+                directive_action: directive.as_ref().map(|d| d.action),
+                directive_message: directive.as_ref().and_then(|d| d.message.clone()),
+                directive_due_date: directive.as_ref().and_then(|d| d.due_date.clone()),
+            };
+        }
+    }
+    if build_date > license.updates_until.as_str() {
+        return Evaluation {
+            state: LicenseState::ReadOnly,
+            read_only_reason: Some(ReadOnlyReason::VersionNotCovered),
+            message: Some(version_message(&license.updates_until, build_date)),
+            payload: Some(license),
+            directive_action: directive.as_ref().map(|d| d.action),
+            directive_message: directive.as_ref().and_then(|d| d.message.clone()),
+            directive_due_date: directive.as_ref().and_then(|d| d.due_date.clone()),
+        };
+    }
+    if let Some(ref d) = directive {
+        if d.action == DirectiveAction::Suspended {
+            return Evaluation {
+                state: LicenseState::ReadOnly,
+                read_only_reason: Some(ReadOnlyReason::Suspended),
+                message: Some(suspended_message(d.message.as_deref())),
+                payload: Some(license),
+                directive_action: Some(d.action),
+                directive_message: d.message.clone(),
+                directive_due_date: d.due_date.clone(),
+            };
+        }
+    }
+    Evaluation {
+        state: LicenseState::Active,
+        read_only_reason: None,
+        message: None,
+        payload: Some(license),
+        directive_action: directive.as_ref().map(|d| d.action),
+        directive_message: directive.as_ref().and_then(|d| d.message.clone()),
+        directive_due_date: directive.as_ref().and_then(|d| d.due_date.clone()),
+    }
+}
+
+/// Verifikasi cepat tanda tangan Ed25519 + struktur payload lisensi.
+pub fn is_signed_license_text(text: &str) -> bool {
+    parse_license(text, &product_public_key()).is_ok()
+}
+
 fn license_server_url() -> Option<&'static str> {
     option_env!("KOS_LICENSE_SERVER_URL")
         .map(str::trim)
@@ -1016,9 +1187,6 @@ fn evaluate_text(
 /// Baris lokal yang event outbox-nya masih menggantung (lisensi yang baru saja
 /// dipasang saat offline) tidak ditimpa, sama seperti aturan pull biasa.
 async fn refresh_from_cloud(state: &DesktopState) -> Result<(), CommandError> {
-    let Ok(client) = state.get_turso_client() else {
-        return Ok(());
-    };
     let pending: bool = storage::database(&state.data_dir)?
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM desktop_sync_outbox WHERE domain = 'setting' AND entity_key = ? AND status IN ('pending', 'failed', 'conflict') LIMIT 1);",
@@ -1029,6 +1197,30 @@ async fn refresh_from_cloud(state: &DesktopState) -> Result<(), CommandError> {
     if pending {
         return Ok(());
     }
+    if state.is_app_server_mode() {
+        let val = super::sync_client::call_with_refresh(state, |c| async move {
+            c.cloud_action("license/status", json!({})).await
+        })
+        .await?;
+        if let Some(value) = val
+            .get("licenseText")
+            .and_then(Value::as_str)
+            .filter(|v| !v.trim().is_empty())
+        {
+            storage::set_system_setting(&state.data_dir, LICENSE_SETTING_KEY, value)?;
+        }
+        if let Some(dir) = val
+            .get("directiveText")
+            .and_then(Value::as_str)
+            .filter(|v| !v.trim().is_empty())
+        {
+            storage::set_system_setting(&state.data_dir, LICENSE_DIRECTIVE_SETTING_KEY, dir)?;
+        }
+        return Ok(());
+    }
+    let Ok(client) = state.get_turso_client() else {
+        return Ok(());
+    };
     let cloud = client
         .query_one(
             "SELECT value FROM setting_gex_system WHERE key = ? LIMIT 1;",
@@ -1441,7 +1633,14 @@ pub async fn install(state: &DesktopState, text: &str) -> Result<LicenseStatus, 
         store_local_and_enqueue(state, &text)?;
     }
 
-    if let Ok(client) = state.get_turso_client() {
+    if state.is_app_server_mode() {
+        let text_c = text.clone();
+        let _ = super::sync_client::call_with_refresh(state, |c| {
+            let t = text_c.clone();
+            async move { c.cloud_action("license/install", json!({ "licenseText": t })).await }
+        })
+        .await;
+    } else if let Ok(client) = state.get_turso_client() {
         let _ = client
             .query_one(
                 "INSERT INTO setting_gex_system (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;",

@@ -89,6 +89,7 @@ const PAYROLL_BASIS_AND_EMPLOYEE_CREATED_MIGRATION_VERSION = 48;
 const PERANGKAT_MIGRATION_VERSION = 49;
 const TOTP_LANGKAH_MIGRATION_VERSION = 50;
 const SECURITY_HARDENING_MIGRATION_VERSION = 51;
+const SYNC_SERVER_3_TIER_MIGRATION_VERSION = 52;
 
 /**
  * v16 — aturan jam scan baru: Jam Kerja Normal = (Jam Pulang − Jam Masuk) −
@@ -1791,9 +1792,13 @@ export async function runDatabaseMigrations(client: Client) {
       platform TEXT NOT NULL DEFAULT '',
       operator_terakhir TEXT,
       terakhir_terlihat TEXT NOT NULL,
+      status_persetujuan TEXT NOT NULL DEFAULT 'disetujui',
+      disetujui_pada TEXT,
+      disetujui_oleh TEXT,
       dicabut_pada TEXT,
       dicabut_oleh TEXT,
       alasan_cabut TEXT,
+      device_secret_hash TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
   `);
@@ -2956,6 +2961,69 @@ export async function runDatabaseMigrations(client: Client) {
     sql: `INSERT OR IGNORE INTO schema_migration (version, name, applied_at)
           VALUES (?, 'security-hardening-v1', ?);`,
     args: [SECURITY_HARDENING_MIGRATION_VERSION, now],
+  });
+
+  // v52: sync server 3-tier (cloud-only). Tidak pernah masuk SNAPSHOT_TABLES / storage.rs.
+  if (!(await hasColumn(client, "perangkat_terdaftar", "status_persetujuan"))) {
+    await client.execute(
+      "ALTER TABLE perangkat_terdaftar ADD COLUMN status_persetujuan TEXT NOT NULL DEFAULT 'disetujui';",
+    );
+  }
+  if (!(await hasColumn(client, "perangkat_terdaftar", "disetujui_pada"))) {
+    await client.execute(
+      "ALTER TABLE perangkat_terdaftar ADD COLUMN disetujui_pada TEXT;",
+    );
+  }
+  if (!(await hasColumn(client, "perangkat_terdaftar", "disetujui_oleh"))) {
+    await client.execute(
+      "ALTER TABLE perangkat_terdaftar ADD COLUMN disetujui_oleh TEXT;",
+    );
+  }
+  if (!(await hasColumn(client, "perangkat_terdaftar", "device_secret_hash"))) {
+    await client.execute(
+      "ALTER TABLE perangkat_terdaftar ADD COLUMN device_secret_hash TEXT NOT NULL DEFAULT '';",
+    );
+  }
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS sync_device_session (
+      session_id TEXT PRIMARY KEY,
+      kode_perangkat TEXT NOT NULL,
+      operator_id INTEGER NOT NULL,
+      refresh_token_hash TEXT NOT NULL UNIQUE,
+      permission_revision INTEGER NOT NULL,
+      root_terdeteksi INTEGER NOT NULL DEFAULT 0 CHECK (root_terdeteksi IN (0, 1)),
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      revoked_at TEXT,
+      revoked_reason TEXT,
+      FOREIGN KEY (kode_perangkat) REFERENCES perangkat_terdaftar(kode_perangkat) ON DELETE CASCADE,
+      FOREIGN KEY (operator_id) REFERENCES master_operator(id) ON DELETE CASCADE
+    );
+  `);
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_sync_device_session_device ON sync_device_session(kode_perangkat);",
+  );
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_sync_device_session_operator ON sync_device_session(operator_id);",
+  );
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS pairing_enrollment_token (
+      token_hash TEXT PRIMARY KEY,
+      dibuat_oleh TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used_at TEXT,
+      used_by_device TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_pairing_enrollment_expires ON pairing_enrollment_token(expires_at);",
+  );
+  await client.execute({
+    sql: `INSERT OR IGNORE INTO schema_migration (version, name, applied_at)
+          VALUES (?, 'sync-server-3-tier', ?);`,
+    args: [SYNC_SERVER_3_TIER_MIGRATION_VERSION, now],
   });
 
   await client.execute(

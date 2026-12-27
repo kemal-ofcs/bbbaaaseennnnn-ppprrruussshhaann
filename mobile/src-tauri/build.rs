@@ -297,6 +297,15 @@ const MOBILE_COMMANDS: &[&str] = &[
     "desktop_list_devices",
     "desktop_revoke_device",
     "desktop_restore_device",
+    "desktop_approve_device",
+    "desktop_reject_device",
+    "desktop_generate_device_pairing",
+    "desktop_pair_device",
+    "desktop_get_device_approval_status",
+    "desktop_cancel_device_pairing",
+    "desktop_migrate_to_app_server",
+    "desktop_save_root_block_policy",
+    "desktop_get_device_security_status",
     "desktop_get_company_branding",
     "desktop_get_company_profile",
     "desktop_update_company_profile",
@@ -404,6 +413,7 @@ fn main() {
     expose_build_value("TURSO_AUTH_TOKEN", &local);
     expose_build_value("SPPG_OFFLINE_AUTH_MAX_AGE_HOURS", &local);
     expose_build_value("KOS_LICENSE_SERVER_URL", &local);
+    expose_build_value("KOS_ANDROID_RELEASE_SIGNING_SHA256", &local);
     expose_build_date();
 
     tauri_build::try_build(

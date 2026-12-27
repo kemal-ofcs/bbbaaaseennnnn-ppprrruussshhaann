@@ -17,6 +17,11 @@ import {
   linkBootstrapDatabase,
 } from "@/lib/gateways/bootstrap";
 import {
+  batalkanPengajuanPerangkat,
+  cekStatusPersetujuanPerangkat,
+  hubungkanPerangkatDenganKode,
+} from "@/lib/gateways/perangkat";
+import {
   type DatabaseCheckTone,
   summarizeDatabaseCheck,
 } from "@/lib/utils/bootstrap-check";
@@ -27,6 +32,10 @@ import {
   providerNeedsEndpoint,
   reviewDatabaseEndpoint,
 } from "@/lib/validations/database-endpoint";
+import {
+  formatPinPairing,
+  normalisasiPinPairing,
+} from "@/lib/validations/perangkat";
 
 type BootstrapPanelProps = {
   status: BootstrapStatus;
@@ -85,6 +94,122 @@ export function BootstrapPanel({
   const [check, setCheck] = useState<DatabaseCheckResult | null>(null);
   const [editingDatabase, setEditingDatabase] = useState(false);
   const [forceProceed, setForceProceed] = useState(false);
+  const [modePairing, setModePairing] = useState(false);
+  const [pairingKode, setPairingKode] = useState("");
+  const [pairingPin, setPairingPin] = useState("");
+  const [pairingBusy, setPairingBusy] = useState(false);
+  const [menungguPersetujuan, setMenungguPersetujuan] = useState(false);
+  const [infoPersetujuan, setInfoPersetujuan] = useState<{
+    kodePerangkat: string;
+    namaPerangkat: string;
+    pesan: string;
+  } | null>(null);
+
+  const periksaPersetujuan = useCallback(async () => {
+    setPairingBusy(true);
+    try {
+      const hasil = await cekStatusPersetujuanPerangkat();
+      if (hasil.status === "disetujui") {
+        setMenungguPersetujuan(false);
+        onCompleted();
+        return;
+      }
+      if (hasil.status === "menunggu") {
+        setMenungguPersetujuan(true);
+        setInfoPersetujuan({
+          kodePerangkat: hasil.kodePerangkat,
+          namaPerangkat: hasil.namaPerangkat,
+          pesan: hasil.pesan,
+        });
+        return;
+      }
+      setMenungguPersetujuan(false);
+      setInfoPersetujuan(null);
+      setFeedback(hasil.pesan);
+    } catch (error: unknown) {
+      setFeedback(
+        error instanceof Error
+          ? error.message
+          : "Status persetujuan tidak dapat diperiksa.",
+      );
+    } finally {
+      setPairingBusy(false);
+    }
+  }, [onCompleted]);
+
+  useEffect(() => {
+    if (!menungguPersetujuan) return;
+    const timer = window.setInterval(() => {
+      void periksaPersetujuan();
+    }, 5_000);
+    return () => window.clearInterval(timer);
+  }, [menungguPersetujuan, periksaPersetujuan]);
+
+  const handlePairingSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setFeedback("");
+    const kodeBersih = pairingKode.replace(/\s+/g, "");
+    if (!kodeBersih.startsWith("KOSP2.")) {
+      setFeedback(
+        "Masukkan kode koneksi KOSP2... dari Web Admin server perusahaan.",
+      );
+      return;
+    }
+    const pinNorm = normalisasiPinPairing(pairingPin);
+    if (!pinNorm) {
+      setFeedback(
+        "PIN akses harus 8 karakter kombinasi huruf dan angka (XXXX-XXXX).",
+      );
+      return;
+    }
+    setPairingBusy(true);
+    try {
+      const hasil = await hubungkanPerangkatDenganKode(
+        kodeBersih,
+        formatPinPairing(pinNorm),
+      );
+      setPairingKode("");
+      setPairingPin("");
+      if (hasil.status === "disetujui") {
+        onCompleted();
+        return;
+      }
+      setMenungguPersetujuan(true);
+      setInfoPersetujuan({
+        kodePerangkat: hasil.kodePerangkat,
+        namaPerangkat: hasil.namaPerangkat,
+        pesan:
+          "Pengajuan perangkat dikirim. Menunggu persetujuan Superadmin di menu Pengaturan → Perangkat Terdaftar.",
+      });
+    } catch (error: unknown) {
+      setFeedback(
+        error instanceof Error
+          ? error.message
+          : "Gagal menghubungkan perangkat dengan kode koneksi.",
+      );
+    } finally {
+      setPairingBusy(false);
+    }
+  };
+
+  const handleBatalPairing = async () => {
+    setPairingBusy(true);
+    setFeedback("");
+    try {
+      await batalkanPengajuanPerangkat();
+      setMenungguPersetujuan(false);
+      setInfoPersetujuan(null);
+      setModePairing(false);
+    } catch (error: unknown) {
+      setFeedback(
+        error instanceof Error
+          ? error.message
+          : "Gagal membatalkan pengajuan perangkat.",
+      );
+    } finally {
+      setPairingBusy(false);
+    }
+  };
 
   const needsCredentials = !status.configured || editingDatabase;
   const summary = check ? summarizeDatabaseCheck(check) : null;
@@ -279,6 +404,56 @@ export function BootstrapPanel({
     );
   }
 
+  if (menungguPersetujuan) {
+    return (
+      <main className="bootstrap-panel-root grid min-h-dvh place-items-center bg-slate-950 p-4 text-slate-100 sm:p-6">
+        <section className="bootstrap-panel-card w-full max-w-lg rounded-3xl border border-amber-400/30 bg-slate-900/95 p-6 shadow-2xl sm:p-8">
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-amber-300">
+            Menunggu persetujuan
+          </p>
+          <h1 className="mt-2 text-2xl font-black text-white">
+            Perangkat belum disetujui Superadmin
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-slate-400">
+            {infoPersetujuan?.pesan ??
+              "Minta Superadmin membuka Pengaturan → Perangkat Terdaftar lalu menekan Setujui untuk perangkat ini."}
+          </p>
+          {infoPersetujuan ? (
+            <div className="mt-4 rounded-xl border border-white/10 bg-slate-950/70 p-3 text-xs text-slate-200">
+              <p className="font-bold">{infoPersetujuan.namaPerangkat}</p>
+              <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+                {infoPersetujuan.kodePerangkat}
+              </p>
+            </div>
+          ) : null}
+          {feedback ? (
+            <div className="bootstrap-alert-error mt-4 rounded-xl border border-rose-500/30 bg-rose-950/50 p-3 text-xs text-rose-200">
+              {feedback}
+            </div>
+          ) : null}
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={pairingBusy}
+              onClick={() => void periksaPersetujuan()}
+              className="min-h-11 flex-1 rounded-xl bg-amber-400 px-4 text-xs font-black text-slate-950 disabled:opacity-50"
+            >
+              {pairingBusy ? "Memeriksa…" : "Periksa Status"}
+            </button>
+            <button
+              type="button"
+              disabled={pairingBusy}
+              onClick={() => void handleBatalPairing()}
+              className="min-h-11 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 text-xs font-bold text-rose-200 disabled:opacity-50"
+            >
+              Batalkan Pengajuan
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="bootstrap-panel-root grid min-h-dvh place-items-center bg-slate-950 p-4 text-slate-100 sm:p-6">
       <section className="bootstrap-panel-card w-full max-w-lg rounded-3xl border border-sky-400/20 bg-slate-900/95 p-6 shadow-2xl sm:p-8">
@@ -292,6 +467,64 @@ export function BootstrapPanel({
           Database diperiksa lebih dulu agar salah input URL dapat ditahan, dan
           agar terlihat apakah Superadmin sudah pernah dibuat di sana.
         </p>
+        {needsCredentials ? (
+          <div className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-950/20 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-emerald-200">
+                Punya kode koneksi KOSP2 dari server perusahaan?
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setModePairing((prev) => !prev);
+                  setFeedback("");
+                }}
+                className="min-h-9 rounded-xl border border-emerald-400/40 bg-emerald-400/15 px-3 text-xs font-black text-emerald-100"
+              >
+                {modePairing ? "Tutup Pairing" : "Hubungkan dengan Kode"}
+              </button>
+            </div>
+            {modePairing ? (
+              <form
+                onSubmit={handlePairingSubmit}
+                className="mt-3 grid gap-3 border-t border-emerald-400/20 pt-3"
+              >
+                <label className="grid gap-1 text-xs font-bold text-emerald-100">
+                  Kode Koneksi KOSP2
+                  <input
+                    type="password"
+                    value={pairingKode}
+                    onChange={(event) => setPairingKode(event.target.value)}
+                    placeholder="Tempel kode koneksi KOSP2..."
+                    autoComplete="off"
+                    className="bootstrap-form-input min-h-11 rounded-xl border border-white/15 bg-slate-950 px-3 font-mono text-xs text-white"
+                  />
+                </label>
+                <label className="grid gap-1 text-xs font-bold text-emerald-100">
+                  PIN Akses
+                  <input
+                    type="text"
+                    value={pairingPin}
+                    onChange={(event) =>
+                      setPairingPin(event.target.value.toUpperCase())
+                    }
+                    placeholder="XXXX-XXXX"
+                    maxLength={12}
+                    autoComplete="off"
+                    className="bootstrap-form-input min-h-11 rounded-xl border border-white/15 bg-slate-950 px-3 font-mono text-xs tracking-[0.18em] text-white"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={pairingBusy}
+                  className="min-h-11 rounded-xl bg-emerald-400 px-4 text-xs font-black text-slate-950 disabled:opacity-50"
+                >
+                  {pairingBusy ? "Menghubungkan…" : "Hubungkan Perangkat"}
+                </button>
+              </form>
+            ) : null}
+          </div>
+        ) : null}
         {status.configured && !status.reachable ? (
           <div className="bootstrap-alert-warning mt-4 rounded-xl border border-amber-400/30 bg-amber-950/40 p-3 text-xs leading-5 text-amber-100">
             <span className="font-bold">
@@ -332,7 +565,9 @@ export function BootstrapPanel({
                   Jenis database
                 </legend>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {DATABASE_PROVIDER_OPTIONS.map((option) => (
+                  {DATABASE_PROVIDER_OPTIONS.filter(
+                    (option) => option.value !== "server_aplikasi",
+                  ).map((option) => (
                     <label
                       key={option.value}
                       className={`bootstrap-provider-option ${

@@ -2,8 +2,8 @@ import type { Client } from "@libsql/client";
 import { BRANDING } from "@/lib/constants/branding";
 import { runDatabaseMigrations } from "./db-migrations";
 
-export const CURRENT_SCHEMA_VERSION = 51;
-export const REQUIRED_TABLE_COUNT = 111;
+export const CURRENT_SCHEMA_VERSION = 52;
+export const REQUIRED_TABLE_COUNT = 113;
 
 export async function isDatabaseSchemaReady(client: Client) {
   try {
@@ -43,7 +43,8 @@ export async function isDatabaseSchemaReady(client: Client) {
             'hr_lowongan', 'hr_pelamar', 'hr_pelamar_tahap', 'hr_pelamar_berkas', 'hr_pelatihan', 'hr_pelatihan_peserta',
             'hr_pelatihan_anggaran', 'hr_pelatihan_rencana',
             'app_bank', 'app_bank_rekening', 'app_bank_format', 'jejak_mutasi', 'perangkat_terdaftar',
-            'app_security_canary', 'keamanan_log_kejadian'
+            'app_security_canary', 'keamanan_log_kejadian',
+            'sync_device_session', 'pairing_enrollment_token'
           )
         ) AS table_count;
     `);

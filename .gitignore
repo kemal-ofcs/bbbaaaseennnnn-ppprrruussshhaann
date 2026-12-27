@@ -55,3 +55,6 @@ graphify-out/
 
 # hasil `bun run image:build`: arsip image untuk pembeli
 /rilis/
+
+# artefak kompilasi workspace Cargo root (crates/)
+/target/

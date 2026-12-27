@@ -1,7 +1,7 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::fs;
+#[cfg(feature = "tauri-runtime")]
+use std::path::Path;
+use std::path::PathBuf;
 
 use aes_gcm::{
     aead::{Aead, KeyInit, Payload},
@@ -9,12 +9,15 @@ use aes_gcm::{
 };
 use argon2::Argon2;
 use sha2::{Digest, Sha256};
+#[cfg(feature = "tauri-runtime")]
 use tauri_plugin_stronghold::{kdf::KeyDerivation, stronghold::Stronghold};
 use zeroize::{Zeroize, Zeroizing};
 
+#[cfg(feature = "tauri-runtime")]
+use super::models::{OfflineCredential, OperatorUser};
 use super::{
     config::DesktopState,
-    models::{CommandError, OfflineCredential, OperatorUser},
+    models::CommandError,
     storage,
     turso::TursoConfig,
 };
@@ -76,7 +79,7 @@ fn os_vault_account(state: &DesktopState) -> String {
 /// terminal di lobi bisa mendekripsi token database akses penuh. Kunci di sini
 /// dilindungi akun Windows pemiliknya dan tidak ikut tersalin bersama folder.
 /// `None` berarti penyimpanan OS tidak tersedia; pemanggil jatuh ke v2.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(all(feature = "os-keyring", any(windows, target_os = "macos")))]
 fn os_vault_secret(state: &DesktopState, create: bool) -> Option<Zeroizing<Vec<u8>>> {
     let entry = keyring::Entry::new(
         obfstr::obfstr!("id.absensi.perusahaan.turso-vault"),
@@ -95,20 +98,20 @@ fn os_vault_secret(state: &DesktopState, create: bool) -> Option<Zeroizing<Vec<u
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(all(feature = "os-keyring", any(windows, target_os = "macos"))))]
 fn os_vault_secret(_state: &DesktopState, _create: bool) -> Option<Zeroizing<Vec<u8>>> {
     None
 }
 
 fn delete_os_vault_secret(state: &DesktopState) {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(all(feature = "os-keyring", any(windows, target_os = "macos")))]
     if let Ok(entry) = keyring::Entry::new(
         obfstr::obfstr!("id.absensi.perusahaan.turso-vault"),
         &os_vault_account(state),
     ) {
         let _ = entry.delete_credential();
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(all(feature = "os-keyring", any(windows, target_os = "macos"))))]
     let _ = state;
 }
 
@@ -124,6 +127,7 @@ fn credential_paths(
     ))
 }
 
+#[cfg(feature = "tauri-runtime")]
 fn derive_key(password: &str, salt_path: &Path) -> Result<Vec<u8>, CommandError> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         KeyDerivation::argon2(password, salt_path)
@@ -131,6 +135,7 @@ fn derive_key(password: &str, salt_path: &Path) -> Result<Vec<u8>, CommandError>
     .map_err(|_| CommandError::internal())
 }
 
+#[cfg(feature = "tauri-runtime")]
 fn write_snapshot(
     snapshot_path: &Path,
     salt_path: &Path,
@@ -175,6 +180,7 @@ fn write_snapshot(
     Ok(())
 }
 
+#[cfg(feature = "tauri-runtime")]
 pub fn provision(
     state: &DesktopState,
     operator: OperatorUser,
@@ -208,6 +214,7 @@ pub fn provision(
     Ok(credential)
 }
 
+#[cfg(feature = "tauri-runtime")]
 pub fn load_offline(
     state: &DesktopState,
     identifier: &str,
@@ -523,7 +530,7 @@ pub fn load_turso_config(state: &DesktopState) -> Result<Option<TursoConfig>, Co
     // Vault lama ditulis ulang begitu terbuka: v1 selalu, v2 hanya di OS yang
     // punya penyimpanan kredensial (di tempat lain penulisan ulang menghasilkan
     // v2 yang sama).
-    if !is_v2 || (!is_v3 && cfg!(any(windows, target_os = "macos"))) {
+    if !is_v2 || (!is_v3 && cfg!(all(feature = "os-keyring", any(windows, target_os = "macos")))) {
         save_turso_config(state, &config)?;
     }
     Ok(Some(config))
@@ -548,18 +555,23 @@ mod tests {
     use std::sync::{Mutex, RwLock};
 
     use reqwest::Client;
+    #[cfg(feature = "tauri-runtime")]
     use rusqlite::{params, Connection};
     use tempfile::TempDir;
 
+    #[cfg(feature = "tauri-runtime")]
     use super::{
-        clear_turso_config, credential_paths, delete_os_vault_secret, device_id, identity_key,
-        legacy_identity_key, load_offline, load_turso_config, lupakan_offline_operator,
-        offline_operator_id, provision, save_turso_config,
-        write_snapshot,
+        credential_paths, device_id, legacy_identity_key, load_offline, lupakan_offline_operator,
+        offline_operator_id, provision, write_snapshot,
     };
+    use super::{
+        clear_turso_config, delete_os_vault_secret, identity_key, load_turso_config,
+        save_turso_config,
+    };
+    #[cfg(feature = "tauri-runtime")]
+    use crate::desktop::models::{OfflineCredential, OperatorUser};
     use crate::desktop::{
         config::DesktopState,
-        models::{OfflineCredential, OperatorUser},
         storage,
         turso::TursoConfig,
     };
@@ -575,7 +587,7 @@ mod tests {
         save_turso_config(&state, &config).expect("simpan vault");
 
         let vault = directory.path().join("credentials").join("turso_config.vault");
-        let magic: &[u8] = if cfg!(any(windows, target_os = "macos")) {
+        let magic: &[u8] = if cfg!(all(feature = "os-keyring", any(windows, target_os = "macos"))) {
             b"SPPGTV3"
         } else {
             b"SPPGTV2"
@@ -584,7 +596,7 @@ mod tests {
         let terbaca = load_turso_config(&state).expect("buka vault").expect("ada");
         assert_eq!(terbaca.auth_token, "token-uji");
 
-        if cfg!(any(windows, target_os = "macos")) {
+        if cfg!(all(feature = "os-keyring", any(windows, target_os = "macos"))) {
             delete_os_vault_secret(&state);
             let galat = load_turso_config(&state).expect_err("kunci OS hilang");
             assert_eq!(galat.code, "TURSO_VAULT_KEY_MISSING");
@@ -605,6 +617,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "tauri-runtime")]
     fn test_operator() -> OperatorUser {
         OperatorUser {
             id: 7,
@@ -644,6 +657,7 @@ mod tests {
 
     /// T-27: akun yang dinyatakan nonaktif oleh cloud kehilangan login
     /// offline-nya, lewat username maupun kode operator.
+    #[cfg(feature = "tauri-runtime")]
     #[test]
     fn snapshot_offline_akun_nonaktif_dihapus() {
         let directory = TempDir::new().expect("temporary directory");
@@ -662,6 +676,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "tauri-runtime")]
     #[test]
     fn encrypted_snapshot_supports_username_and_operator_code() {
         let directory = TempDir::new().expect("temporary directory");
@@ -677,6 +692,7 @@ mod tests {
         assert_eq!(by_code.operator.permission_revision, 4);
     }
 
+    #[cfg(feature = "tauri-runtime")]
     #[test]
     fn wrong_password_and_other_customer_are_rejected() {
         let directory = TempDir::new().expect("temporary directory");
@@ -698,6 +714,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "tauri-runtime")]
     #[test]
     fn tampered_alias_cannot_impersonate_an_operator() {
         let directory = TempDir::new().expect("temporary directory");
@@ -724,6 +741,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "tauri-runtime")]
     #[test]
     fn expired_snapshot_requires_online_login() {
         let directory = TempDir::new().expect("temporary directory");
@@ -757,6 +775,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "tauri-runtime")]
     #[test]
     fn corrupted_salt_is_rejected_without_trusting_the_snapshot() {
         let directory = TempDir::new().expect("temporary directory");
@@ -775,6 +794,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "tauri-runtime")]
     #[test]
     fn legacy_snapshot_is_migrated_to_device_bound_version() {
         let directory = TempDir::new().expect("temporary directory");

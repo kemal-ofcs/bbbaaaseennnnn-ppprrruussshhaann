@@ -488,6 +488,7 @@ async function utama() {
           "KOS_DATABASE_AUTH_TOKEN=",
           "KOS_DATABASE_PROVIDER=",
           "KOS_PORT_APP=3100",
+          "KOS_PORT_SYNC=8090",
           "KOS_WAF_MODE=On",
         ].join("\r\n");
 
@@ -501,6 +502,7 @@ async function utama() {
     terpakai,
   );
   const portAppInt = pilihPortKosong([3100, 3110, 3200], terpakai);
+  const portSyncInt = pilihPortKosong([8090, 8091, 8092], terpakai);
 
   const databaseUrl = isiLama.KOS_DATABASE_URL?.trim() || "";
   const databaseToken = isiLama.KOS_DATABASE_AUTH_TOKEN?.trim() || "";
@@ -643,6 +645,7 @@ async function utama() {
       KOS_DATABASE_AUTH_TOKEN: databaseToken,
       KOS_DATABASE_PROVIDER: databaseProvider,
       KOS_PORT_APP: String(portAppInt),
+      KOS_PORT_SYNC: String(portSyncInt),
       KOS_WAF_MODE: wafMode,
     });
     writeFileSync(berkasEnv, isiEnvBaru, "utf8");

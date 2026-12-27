@@ -2,11 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  ALASAN_TOLAK_BAWAAN,
   alasanCabutSchema,
   PESAN_ALASAN_CABUT,
   SQL_CABUT_PERANGKAT,
   SQL_DAFTAR_PERANGKAT,
   SQL_PULIHKAN_PERANGKAT,
+  SQL_SETUJUI_PERANGKAT,
+  SQL_TOLAK_PERANGKAT,
 } from "./perangkat";
 
 // Vektor kembar `alasan_cabut_3_sampai_200_karakter` di `perangkat.rs`.
@@ -35,9 +38,12 @@ describe("kembaran Rust", () => {
   test.skipIf(!rust)("SQL dan pesan dieja sama persis", () => {
     for (const teks of [
       SQL_DAFTAR_PERANGKAT,
+      SQL_SETUJUI_PERANGKAT,
+      SQL_TOLAK_PERANGKAT,
       SQL_CABUT_PERANGKAT,
       SQL_PULIHKAN_PERANGKAT,
       PESAN_ALASAN_CABUT,
+      ALASAN_TOLAK_BAWAAN,
     ]) {
       expect(rust).toContain(`"${teks}"`);
     }

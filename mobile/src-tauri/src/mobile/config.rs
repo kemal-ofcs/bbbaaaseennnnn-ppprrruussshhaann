@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use reqwest::Client;
+#[cfg(feature = "tauri-runtime")]
 use tauri::{AppHandle, Manager};
 
 use super::{
@@ -24,7 +25,14 @@ const MOBILE_HTTP_TIMEOUT_SECONDS: u64 = 60;
 /// tidak pernah dihubungi: TLD `.invalid` dicadangkan RFC 2606 dan tidak bisa
 /// di-resolve. Dulu nilainya URL server web Vercel, sisa jalur server aplikasi
 /// yang sudah dipensiunkan.
-const UNCONFIGURED_ORIGIN: &str = "http://database-belum-diatur.invalid";
+pub(crate) const UNCONFIGURED_ORIGIN: &str = "http://database-belum-diatur.invalid";
+
+pub fn database_not_configured() -> CommandError {
+    CommandError::new(
+        "TURSO_NOT_CONFIGURED",
+        "Perangkat belum terhubung ke database atau server perusahaan. Atur koneksi terlebih dahulu.",
+    )
+}
 
 pub struct MobileState {
     pub server_origin: std::sync::RwLock<String>,
@@ -50,6 +58,9 @@ fn parse_provider_setting(raw: Option<&str>) -> DatabaseProvider {
         | Some("local") | Some("libsql") => DatabaseProvider::SelfHosted,
         Some("local_file") | Some("local-file") | Some("localFile") | Some("file") => {
             DatabaseProvider::LocalFile
+        }
+        Some("server_aplikasi") | Some("app_server") | Some("appServer") | Some("app-server") => {
+            DatabaseProvider::AppServer
         }
         _ => DatabaseProvider::Turso,
     }
@@ -79,6 +90,7 @@ fn parse_offline_hours() -> Result<u64, String> {
 }
 
 impl MobileState {
+    #[cfg(feature = "tauri-runtime")]
     pub fn initialize(app: &AppHandle) -> Result<Self, String> {
         let offline_max_age_hours = parse_offline_hours()?;
         let data_dir = app
@@ -236,6 +248,91 @@ impl MobileState {
             .clone()
     }
 
+    pub fn is_app_server_mode(&self) -> bool {
+        self.turso_config()
+            .is_some_and(|cfg| cfg.provider.is_app_server())
+    }
+
+    pub fn get_sync_client(&self) -> Result<super::sync_client::SyncServerClient, CommandError> {
+        let config = self.turso_config().ok_or_else(database_not_configured)?;
+        if !config.provider.is_app_server() {
+            return Err(CommandError::new(
+                "SYNC_SERVER_NOT_CONFIGURED",
+                "Perangkat ini belum terhubung ke Server Perusahaan (3-tier).",
+            ));
+        }
+        let base_url = config.normalized_url()?;
+        let kode = super::license::current_device_code(self)?;
+        let http = if base_url.scheme() == "https" {
+            super::tls_pinning::build_pinned_http_client(
+                &config.tls_mode,
+                &config.tls_pins,
+                MOBILE_HTTP_TIMEOUT_SECONDS,
+            )?
+        } else {
+            self.http.clone()
+        };
+        Ok(super::sync_client::SyncServerClient::new(
+            base_url,
+            kode,
+            config.device_secret,
+            config.access_token,
+            config.refresh_token,
+            http,
+        ))
+    }
+
+    pub fn update_app_server_tokens(
+        &self,
+        access_token: Option<String>,
+        refresh_token: Option<String>,
+        rotated_pins: Option<(Vec<String>, String, i64)>,
+    ) -> Result<(), CommandError> {
+        let updated = {
+            let mut guard = self
+                .turso_config
+                .write()
+                .map_err(|_| CommandError::internal())?;
+            let Some(cfg) = guard.as_mut() else {
+                return Ok(());
+            };
+            if !cfg.provider.is_app_server() {
+                return Ok(());
+            }
+            if let Some(at) = access_token {
+                cfg.access_token = at;
+            }
+            if let Some(rt) = refresh_token {
+                cfg.refresh_token = rt;
+            }
+            if let Some((pins, pub_key, issued_at)) = rotated_pins {
+                cfg.tls_pins = pins;
+                cfg.pin_public_key = pub_key;
+                cfg.pin_issued_at = issued_at;
+            }
+            cfg.clone()
+        };
+        secrets::save_turso_config(self, &updated)
+    }
+
+    pub fn archive_local_hub_if_present(&self) -> Option<String> {
+        let hub = self.local_hub_path();
+        if !hub.is_file() {
+            return None;
+        }
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let mut sidecar = hub.as_os_str().to_os_string();
+            sidecar.push(suffix);
+            let _ = std::fs::remove_file(PathBuf::from(sidecar));
+        }
+        let stamp = storage::now_epoch_seconds();
+        let archived = hub.with_extension(format!("reset-{stamp}.db"));
+        match std::fs::rename(&hub, &archived) {
+            Ok(()) => Some(archived.to_string_lossy().into_owned()),
+            Err(_) => None,
+        }
+    }
+
     /// Lokasi bawaan berkas hub untuk mode Database Lokal.
     ///
     /// Berdampingan dengan database perangkat, bukan menggantikannya:
@@ -286,12 +383,25 @@ impl MobileState {
             requested.auth_token.trim().to_owned()
         };
 
-        let config = TursoConfig::new(
+        let mut config = TursoConfig::new(
             requested.database_url.trim().to_owned(),
-            resolved_token,
+            if requested.provider.is_app_server() {
+                String::new()
+            } else {
+                resolved_token
+            },
             requested.provider,
             requested.allow_insecure_transport,
         );
+        if requested.provider.is_app_server() {
+            config.device_secret = requested.device_secret.clone();
+            config.access_token = requested.access_token.clone();
+            config.refresh_token = requested.refresh_token.clone();
+            config.tls_mode = requested.tls_mode.clone();
+            config.tls_pins = requested.tls_pins.clone();
+            config.pin_public_key = requested.pin_public_key.clone();
+            config.pin_issued_at = requested.pin_issued_at;
+        }
 
         // Turso terkelola — dan server sendiri yang terekspos internet — wajib
         // punya token. Server libSQL di LAN boleh tanpa autentikasi sama sekali,
@@ -344,14 +454,12 @@ impl MobileState {
         )?;
 
         if url_changed {
-            // Pindah database bukan sekadar ganti kredensial. Seluruh SQLite lokal
-            // adalah cache milik database lama: karyawan, absensi, log scan, payroll,
-            // pengaturan, sampai outbox yang belum terkirim. Kalau tidak dibuang,
-            // data database lama tetap tampil di aplikasi dan outbox lamanya justru
-            // terdorong masuk ke database baru. Snapshot pull tidak bisa
-            // membereskannya karena `delete_missing` memang dimatikan untuk hampir
-            // semua tabel demi melindungi data lokal yang belum dilacak server.
             storage::reset_cloud_linked_data(&self.data_dir, sync::DEVICE_LOCAL_SETTING_KEYS)?;
+            if let Ok(mut session) = self.session.lock() {
+                *session = None;
+            }
+            super::turso::lupakan_skema_terverifikasi();
+            super::perangkat::reset_jeda();
         }
 
         *self

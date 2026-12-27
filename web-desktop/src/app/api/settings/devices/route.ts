@@ -1,5 +1,9 @@
 import type { NextRequest } from "next/server";
-import { requireWebPermission } from "@/lib/server/auth/authorize";
+import { AuthorizationError } from "@/lib/auth/permission-assertion";
+import {
+  assertWebLicense,
+  requireWebSession,
+} from "@/lib/server/auth/authorize";
 import {
   ensureServerDatabaseInitialized,
   getServerDatabase,
@@ -14,19 +18,31 @@ import {
   getClientAddress,
 } from "@/lib/server/http/request-security";
 import { catatKejadianKeamanan } from "@/lib/services/keamanan";
-import { cabutPerangkat, pulihkanPerangkat } from "@/lib/services/perangkat";
+import {
+  cabutPerangkat,
+  pulihkanPerangkat,
+  setujuiPerangkat,
+  tolakPerangkat,
+} from "@/lib/services/perangkat";
 import { aksiPerangkatSchema } from "@/lib/validations/perangkat";
 
 export const runtime = "nodejs";
 
 /**
- * Cabut atau pulihkan perangkat (T-18). Superadmin, padanan
- * `desktop_revoke_device` / `desktop_restore_device`.
+ * Kelola perangkat terdaftar (T-18 & pairing KOSP2): setujui, tolak, cabut,
+ * atau pulihkan. Superadmin. Pencabutan dan penolakan tetap diizinkan saat
+ * lisensi baca-saja; persetujuan dan pemulihan tetap menuntut lisensi aktif.
  */
 export async function POST(request: NextRequest) {
   try {
     assertSameOriginMutation(request);
-    const actor = await requireWebPermission(request, "settings.manage", true);
+    const actor = await requireWebSession(request);
+    if (!actor.isSuperadmin) {
+      throw new AuthorizationError(
+        "Hanya Superadmin yang dapat mengelola perangkat terdaftar.",
+        403,
+      );
+    }
     await ensureServerDatabaseInitialized();
     const parsed = aksiPerangkatSchema.safeParse(await readJsonBody(request));
     if (!parsed.success) {
@@ -55,7 +71,36 @@ export async function POST(request: NextRequest) {
         jalur: "admin",
         ringkasan: `Perangkat dicabut. ${parsed.data.alasan}`.trim(),
       });
+    } else if (parsed.data.aksi === "tolak") {
+      await tolakPerangkat(
+        client,
+        actor.username,
+        parsed.data.kodePerangkat,
+        parsed.data.alasan,
+      );
+      await catatKejadianKeamanan(client, {
+        jenis: "keamanan_perangkat",
+        tingkat: "info",
+        pelaku: actor.username,
+        ipKlien: getClientAddress(request),
+        perangkat: parsed.data.kodePerangkat,
+        jalur: "admin",
+        ringkasan: `Pengajuan perangkat ditolak. ${parsed.data.alasan}`.trim(),
+      });
+    } else if (parsed.data.aksi === "setujui") {
+      await assertWebLicense(request, "settings.manage");
+      await setujuiPerangkat(client, actor.username, parsed.data.kodePerangkat);
+      await catatKejadianKeamanan(client, {
+        jenis: "keamanan_perangkat",
+        tingkat: "info",
+        pelaku: actor.username,
+        ipKlien: getClientAddress(request),
+        perangkat: parsed.data.kodePerangkat,
+        jalur: "admin",
+        ringkasan: "Perangkat disetujui untuk mengakses server.",
+      });
     } else {
+      await assertWebLicense(request, "settings.manage");
       await pulihkanPerangkat(client, parsed.data.kodePerangkat);
       await catatKejadianKeamanan(client, {
         jenis: "keamanan_perangkat",

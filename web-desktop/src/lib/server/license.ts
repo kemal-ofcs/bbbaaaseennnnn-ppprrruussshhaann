@@ -854,6 +854,102 @@ export async function resolveWebLicense(
   request: Request,
   options: LicenseReadOptions = {},
 ) {
+  const syncInternalUrl = process.env.KOS_SYNC_INTERNAL_URL?.trim().replace(
+    /\/+$/,
+    "",
+  );
+  const syncInternalSecret = process.env.KOS_SYNC_INTERNAL_SECRET?.trim();
+  if (isLicenseEnforced() && !options.publicKeyHex && syncInternalUrl) {
+    try {
+      const response = await fetch(
+        `${syncInternalUrl}/_internal/license/check`,
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-kos-internal-secret": syncInternalSecret ?? "",
+          },
+          body: JSON.stringify({
+            host: requestHost(request),
+            createInstance: options.createInstance !== false,
+          }),
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
+      if (!response.ok) {
+        const errBody = (await response.json().catch(() => null)) as {
+          code?: string;
+          message?: string;
+        } | null;
+        const pesanGagal =
+          response.status === 503 && errBody?.code === "DB_MIGRATING"
+            ? (errBody.message ??
+              "Server sedang menyiapkan atau memigrasi skema database. Tunggu beberapa saat lalu muat ulang halaman.")
+            : "Verifikasi lisensi ke layanan inti gagal. Hubungi administrator server.";
+        return {
+          evaluation: {
+            state: "invalid" as const,
+            readOnlyReason: null,
+            message: pesanGagal,
+            license: null,
+            directiveAction: null,
+            directiveMessage: null,
+            directiveDueDate: null,
+          },
+          context: {
+            text: null,
+            directiveText: null,
+            instanceCode: "",
+            today: "",
+          },
+        };
+      }
+      const data = (await response.json()) as {
+        evaluation?: LicenseEvaluation;
+        context?: LicenseContext;
+      };
+      if (!data?.evaluation || !data?.context) {
+        return {
+          evaluation: {
+            state: "invalid" as const,
+            readOnlyReason: null,
+            message:
+              "Respons verifikasi lisensi dari layanan inti tidak valid. Hubungi administrator server.",
+            license: null,
+            directiveAction: null,
+            directiveMessage: null,
+            directiveDueDate: null,
+          },
+          context: {
+            text: null,
+            directiveText: null,
+            instanceCode: "",
+            today: "",
+          },
+        };
+      }
+      return { evaluation: data.evaluation, context: data.context };
+    } catch {
+      return {
+        evaluation: {
+          state: "invalid" as const,
+          readOnlyReason: null,
+          message:
+            "Layanan verifikasi lisensi tidak dapat dihubungi. Hubungi administrator server.",
+          license: null,
+          directiveAction: null,
+          directiveMessage: null,
+          directiveDueDate: null,
+        },
+        context: {
+          text: null,
+          directiveText: null,
+          instanceCode: "",
+          today: "",
+        },
+      };
+    }
+  }
   const context = await loadLicenseContext(client, options);
   const evaluation = evaluateWebLicense({
     text: context.text,

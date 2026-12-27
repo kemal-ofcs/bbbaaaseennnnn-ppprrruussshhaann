@@ -46,7 +46,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 
 10. **Mode Database Lokal (offline-first tanpa server)**:
-   - Provider ada **TIGA**, bukan dua: `turso`, `self_hosted`, dan `local_file`. Nilainya disimpan eksplisit di `TursoConfig.provider` dan TIDAK PERNAH ditebak dari bentuk URL. `normalize_database_url` di `turso.rs` adalah satu-satunya gerbangnya.
+   - Provider ada **EMPAT**: `turso`, `self_hosted`, `local_file`, dan `server_aplikasi` (alias Rust `AppServer` / `app_server`, 3-tier `perusahaan-sync-server`). Nilainya disimpan eksplisit di `TursoConfig.provider` dan TIDAK PERNAH ditebak dari bentuk URL. `normalize_database_url` di `turso.rs` adalah satu-satunya gerbangnya.
    - Pada `local_file` yang ditukar hanya **transport**-nya (`LocalTransport` di `sql_backend.rs`), bukan SQL-nya. `ensure_schema()` yang sama membangun database cloud maupun berkas lokal, sehingga drift antara keduanya mustahil secara struktural.
    - Perangkat memegang **DUA berkas terpisah**: `desktop-security.db` (operasional + outbox) dan `sppg-hub.db` (berperan sebagai cloud). Mutasi lokal hanya menyentuh yang pertama; hub baru terisi lewat `push_outbox`.
    - `export_database` dan promosi ke cloud sama-sama membaca **hub**. Outbox yang tidak terkuras berarti cadangan dan migrasi kehilangan data tanpa satu pun pesan error — karena itu mesin sinkronisasi TETAP WAJIB berjalan di mode lokal.

@@ -9,7 +9,11 @@
  * harus setuju, perubahan aturan di satu sisi wajib diikuti sisi lainnya.
  */
 
-export type DatabaseProvider = "turso" | "self_hosted" | "local_file";
+export type DatabaseProvider =
+  | "turso"
+  | "self_hosted"
+  | "local_file"
+  | "server_aplikasi";
 
 export interface DatabaseProviderOption {
   readonly value: DatabaseProvider;
@@ -22,6 +26,15 @@ export interface DatabaseProviderOption {
 }
 
 export const DATABASE_PROVIDER_OPTIONS: readonly DatabaseProviderOption[] = [
+  {
+    value: "server_aplikasi",
+    label: "Server Aplikasi (3-Tier Aman)",
+    description:
+      "Terhubung ke Server Perusahaan lewat pairing KOSP2. Perangkat tidak menyimpan token database dan memakai sesi terenkripsi per perangkat.",
+    urlPlaceholder: "https://absensi.perusahaan-anda.co.id",
+    tokenPlaceholder: "Dikelola otomatis oleh pairing KOSP2",
+    tokenAlwaysRequired: false,
+  },
   {
     value: "turso",
     label: "Turso Cloud",
@@ -52,7 +65,12 @@ export const DATABASE_PROVIDER_OPTIONS: readonly DatabaseProviderOption[] = [
 ] as const;
 
 export function isDatabaseProvider(value: unknown): value is DatabaseProvider {
-  return value === "turso" || value === "self_hosted" || value === "local_file";
+  return (
+    value === "turso" ||
+    value === "self_hosted" ||
+    value === "local_file" ||
+    value === "server_aplikasi"
+  );
 }
 
 /**
@@ -243,6 +261,12 @@ export function reviewDatabaseEndpoint(
         'URL database Turso wajib memakai HTTPS. Kalau ini server database Anda sendiri, pilih mode "Server Database Sendiri" terlebih dahulu.',
       );
     }
+    if (provider === "server_aplikasi") {
+      return rejected(
+        "SCHEME",
+        "Alamat server aplikasi wajib memakai HTTPS agar sesi perangkat dan data perusahaan tetap terenkripsi.",
+      );
+    }
     if (!allowInsecureTransport) {
       return {
         valid: false,
@@ -263,7 +287,9 @@ export function reviewDatabaseEndpoint(
     issue: null,
     privateNetwork,
     plaintext,
-    tokenRequired: provider === "turso" || (!plaintext && !privateNetwork),
+    tokenRequired:
+      provider === "turso" ||
+      (provider !== "server_aplikasi" && !plaintext && !privateNetwork),
     // `local_file` tidak pernah sampai ke sini.
   };
 }

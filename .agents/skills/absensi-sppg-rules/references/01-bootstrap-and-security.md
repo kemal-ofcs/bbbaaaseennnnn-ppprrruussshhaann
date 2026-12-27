@@ -25,9 +25,9 @@ pub const BUILD_TURSO_AUTH_TOKEN: Option<&str> = None;
 
 ---
 
-## 1.1 Pilihan Provider Database (Turso Cloud, Server Sendiri, Mode Lokal)
+## 1.1 Pilihan Provider Database (Turso Cloud, Server Sendiri, Mode Lokal, Server Aplikasi 3-Tier)
 
-Ada **TIGA** provider, bukan dua. `provider` disimpan eksplisit dan TIDAK PERNAH
+Ada **EMPAT** provider. `provider` disimpan eksplisit dan TIDAK PERNAH
 ditebak dari bentuk URL:
 
 | `provider` | Alamat | Auth Token | Transport |
@@ -35,6 +35,7 @@ ditebak dari bentuk URL:
 | `turso` | `libsql://…` wajib HTTPS | **wajib** | Hrana `/v2/pipeline` |
 | `self_hosted` | sqld milik sendiri; HTTP polos boleh ke jaringan privat | opsional di LAN, wajib bila publik | Hrana `/v2/pipeline` |
 | `local_file` | path berkas SQLite di perangkat | **tidak pernah** | `LocalTransport` (rusqlite) |
+| `server_aplikasi` (alias Rust `app_server`) | URL HTTPS `perusahaan-sync-server` via pairing `KOSP2` | sesi perangkat (bukan token DB) | REST `/_sync/*` (TLS pinning) |
 
 - `TursoConfig` menyimpan empat nilai: `database_url`, `auth_token`, `provider`, dan `allow_insecure_transport`.
 - `provider` dan `allow_insecure_transport` memakai `#[serde(default)]`, sehingga vault lama yang hanya berisi dua field tetap terbaca dan otomatis dianggap `turso` — default paling ketat.

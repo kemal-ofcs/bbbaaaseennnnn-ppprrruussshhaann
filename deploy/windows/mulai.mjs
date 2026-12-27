@@ -60,9 +60,13 @@ export function susunLingkungan(isian, akar) {
   // Bawaan 3100, bukan 3000: paket aplikasi KOS lain memakai 3000/3001, dan
   // keduanya bisa terpasang di komputer yang sama.
   const portAplikasi = ambil("KOS_PORT_APP") || "3100";
+  const portSync = ambil("KOS_PORT_SYNC") || "8090";
   const wafMode = ambil("KOS_WAF_MODE") || "On";
   if (!/^\d{2,5}$/.test(portAplikasi)) {
     masalah.push("KOS_PORT_APP harus berupa angka port.");
+  }
+  if (!/^\d{2,5}$/.test(portSync)) {
+    masalah.push("KOS_PORT_SYNC harus berupa angka port.");
   }
 
   // Alamat database kosong berarti berkas SQLite di folder `data/`. Jalurnya
@@ -109,6 +113,7 @@ export function susunLingkungan(isian, akar) {
         ? "header Strict-Transport-Security max-age=31536000"
         : "",
       KOS_WEB_UPSTREAM: `127.0.0.1:${portAplikasi}`,
+      KOS_SYNC_UPSTREAM: `127.0.0.1:${portSync}`,
       KOS_WAF_MODE: wafMode,
       KOS_CADDY_ACCESS_LOG: path
         .join(akar, "log", "access.log")

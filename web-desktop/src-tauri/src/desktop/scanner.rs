@@ -773,6 +773,13 @@ pub fn catat_jam_acuan(jam_database: i64) {
     }
 }
 
+/// Kosongkan jam acuan saat perangkat berpindah server atau dilepas.
+pub fn reset_jam_acuan() {
+    if let Ok(mut acuan) = JAM_ACUAN.lock() {
+        *acuan = None;
+    }
+}
+
 fn perkiraan_jam_acuan() -> Option<i64> {
     let acuan = JAM_ACUAN.lock().ok()?;
     acuan.map(|(jam, sejak)| jam + sejak.elapsed().as_secs() as i64)
