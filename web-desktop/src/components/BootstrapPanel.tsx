@@ -26,7 +26,7 @@ import {
   summarizeDatabaseCheck,
 } from "@/lib/utils/bootstrap-check";
 import {
-  DATABASE_PROVIDER_OPTIONS,
+  availableDatabaseProviders,
   type DatabaseProvider,
   describeProvider,
   providerNeedsEndpoint,
@@ -71,7 +71,10 @@ export function BootstrapPanel({
   onCompleted,
   onCancel,
 }: BootstrapPanelProps) {
-  const [provider, setProvider] = useState<DatabaseProvider>("turso");
+  const legacyAllowed = status.legacyDirectDbAllowed ?? false;
+  const [provider, setProvider] = useState<DatabaseProvider>(() =>
+    legacyAllowed ? "turso" : "local_file",
+  );
   const [allowInsecure, setAllowInsecure] = useState(false);
   const [databaseUrl, setDatabaseUrl] = useState("");
   const [authToken, setAuthToken] = useState("");
@@ -94,7 +97,9 @@ export function BootstrapPanel({
   const [check, setCheck] = useState<DatabaseCheckResult | null>(null);
   const [editingDatabase, setEditingDatabase] = useState(false);
   const [forceProceed, setForceProceed] = useState(false);
-  const [modePairing, setModePairing] = useState(false);
+  const [modePairing, setModePairing] = useState(
+    () => !legacyAllowed && !status.configured,
+  );
   const [pairingKode, setPairingKode] = useState("");
   const [pairingPin, setPairingPin] = useState("");
   const [pairingBusy, setPairingBusy] = useState(false);
@@ -565,39 +570,41 @@ export function BootstrapPanel({
                   Jenis database
                 </legend>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {DATABASE_PROVIDER_OPTIONS.filter(
-                    (option) => option.value !== "server_aplikasi",
-                  ).map((option) => (
-                    <label
-                      key={option.value}
-                      className={`bootstrap-provider-option ${
-                        provider === option.value
-                          ? "bootstrap-provider-active border-sky-400/60 bg-sky-400/10 text-sky-100"
-                          : "bootstrap-provider-inactive border-white/10 bg-slate-950/60 text-slate-400 hover:border-white/25"
-                      } ${
-                        option.value === "local_file" ? "sm:col-span-2" : ""
-                      } grid min-w-0 cursor-pointer gap-1 rounded-xl border p-3 text-xs leading-4 transition`}
-                    >
-                      <span className="flex items-center gap-2 font-black">
-                        <input
-                          type="radio"
-                          name="database-provider"
-                          value={option.value}
-                          checked={provider === option.value}
-                          onChange={() => {
-                            setProvider(option.value);
-                            setAllowInsecure(false);
-                            resetCheck();
-                          }}
-                          className="size-4 shrink-0 accent-sky-400"
-                        />
-                        <span className="min-w-0 truncate">{option.label}</span>
-                      </span>
-                      <span className="font-normal opacity-80">
-                        {option.description}
-                      </span>
-                    </label>
-                  ))}
+                  {availableDatabaseProviders(legacyAllowed)
+                    .filter((option) => option.value !== "server_aplikasi")
+                    .map((option) => (
+                      <label
+                        key={option.value}
+                        className={`bootstrap-provider-option ${
+                          provider === option.value
+                            ? "bootstrap-provider-active border-sky-400/60 bg-sky-400/10 text-sky-100"
+                            : "bootstrap-provider-inactive border-white/10 bg-slate-950/60 text-slate-400 hover:border-white/25"
+                        } ${
+                          option.value === "local_file" ? "sm:col-span-2" : ""
+                        } grid min-w-0 cursor-pointer gap-1 rounded-xl border p-3 text-xs leading-4 transition`}
+                      >
+                        <span className="flex items-center gap-2 font-black">
+                          <input
+                            type="radio"
+                            name="database-provider"
+                            value={option.value}
+                            checked={provider === option.value}
+                            onChange={() => {
+                              setProvider(option.value);
+                              setAllowInsecure(false);
+                              resetCheck();
+                            }}
+                            className="size-4 shrink-0 accent-sky-400"
+                          />
+                          <span className="min-w-0 truncate">
+                            {option.label}
+                          </span>
+                        </span>
+                        <span className="font-normal opacity-80">
+                          {option.description}
+                        </span>
+                      </label>
+                    ))}
                 </div>
               </fieldset>
               {needsEndpoint ? (

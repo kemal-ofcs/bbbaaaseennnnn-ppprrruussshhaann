@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  availableDatabaseProviders,
   describeProvider,
   isPrivateNetworkHost,
   normalizeProvider,
@@ -156,5 +157,20 @@ describe("mode Database Lokal", () => {
 
   test("alamat kosong pun tetap ditolak untuk mode lokal", () => {
     expect(reviewDatabaseEndpoint("", "local_file").valid).toBe(false);
+  });
+
+  test("availableDatabaseProviders menyembunyikan 2-tier pada build rilis", () => {
+    const releaseProviders = availableDatabaseProviders(false).map(
+      (option) => option.value,
+    );
+    expect(releaseProviders).toEqual(["server_aplikasi", "local_file"]);
+
+    const devProviders = availableDatabaseProviders(true).map(
+      (option) => option.value,
+    );
+    expect(devProviders).toContain("turso");
+    expect(devProviders).toContain("self_hosted");
+    expect(devProviders).toContain("server_aplikasi");
+    expect(devProviders).toContain("local_file");
   });
 });

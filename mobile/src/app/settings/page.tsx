@@ -22,13 +22,15 @@ import { Icon } from "@/components/ui/Icon";
 import { hasPermission } from "@/lib/auth/access";
 import { triggerHaptic } from "@/lib/client/haptics";
 import { useAuth } from "@/lib/context/AuthContext";
-import { useConfirmDialog } from "@/lib/hooks/useConfirmDialog";
 import { useOnlineStatus } from "@/lib/hooks/useOnlineStatus";
+import { useSafeLogout } from "@/lib/hooks/useSafeLogout";
 import type { DatabaseProvider } from "@/lib/validations/database-endpoint";
 
 export default function SettingsPage() {
-  const { user, isAuthenticated, isLoading: authLoading, logout } = useAuth();
-  const { konfirmasi, dialogKonfirmasi } = useConfirmDialog();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { requestLogout, dialogKonfirmasi } = useSafeLogout({
+    alwaysConfirm: true,
+  });
   const router = useRouter();
   const isOnline = useOnlineStatus();
   const canManageGeofence = Boolean(
@@ -56,16 +58,8 @@ export default function SettingsPage() {
 
   const handleLogout = async () => {
     triggerHaptic("warning");
-    const setuju = await konfirmasi({
-      title: "Keluar dari akun operator?",
-      description: "Sesi operator Anda di perangkat ini akan diakhiri.",
-      preserved:
-        "Data lokal dan antrean sinkronisasi yang belum terkirim tetap aman.",
-      confirmLabel: "Ya, keluar",
-      tone: "warning",
-    });
-    if (setuju) {
-      await logout();
+    const didLogout = await requestLogout();
+    if (didLogout) {
       router.replace("/login");
     }
   };

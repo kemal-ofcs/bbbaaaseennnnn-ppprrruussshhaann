@@ -20,6 +20,8 @@ export type BootstrapStatus = {
   reachable: boolean;
   /** Alasan `reachable: false`, langsung dari klien Turso. */
   message: string | null;
+  /** Apakah koneksi 2-tier langsung diizinkan oleh build saat ini. */
+  legacyDirectDbAllowed?: boolean;
 };
 
 export type BootstrapDraft = {

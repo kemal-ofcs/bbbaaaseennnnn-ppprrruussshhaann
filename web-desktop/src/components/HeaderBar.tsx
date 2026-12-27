@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/context/AuthContext";
 import { useAppName } from "@/lib/hooks/useAppName";
 import { useCompanyName } from "@/lib/hooks/useCompanyName";
 import { useOnlineStatus } from "@/lib/hooks/useOnlineStatus";
+import { useSafeLogout } from "@/lib/hooks/useSafeLogout";
 
 const MOBILE_FIXED_AREAS = new Set<AppArea>(["home", "scanner", "dashboard"]);
 
@@ -70,7 +71,8 @@ export function HeaderBar({
   sidebarPinned: boolean;
   onSidebarPinnedChange: (pinned: boolean) => void;
 }) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const { requestLogout, dialogKonfirmasi } = useSafeLogout();
   const isOnline = useOnlineStatus();
   const pathname = usePathname();
   const appName = useAppName();
@@ -206,7 +208,7 @@ export function HeaderBar({
 
             <button
               type="button"
-              onClick={logout}
+              onClick={() => void requestLogout()}
               aria-label="Keluar dari aplikasi"
               title="Keluar"
               className="grid size-10 place-items-center rounded-xl border border-rose-400/20 bg-rose-400/10 text-rose-200 transition hover:bg-rose-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
@@ -370,6 +372,7 @@ export function HeaderBar({
           ) : null}
         </div>
       </nav>
+      {dialogKonfirmasi}
     </>
   );
 }

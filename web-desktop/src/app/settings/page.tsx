@@ -10,6 +10,7 @@ import { MailSettingsCard } from "@/components/MailSettingsCard";
 import { NotifikasiTelegramCard } from "@/components/NotifikasiTelegramCard";
 import { PasswordRecoveryCard } from "@/components/PasswordRecoveryCard";
 import { PerangkatTerdaftarCard } from "@/components/PerangkatTerdaftarCard";
+import { MigrasiServerAmanBanner } from "@/components/settings/MigrasiServerAmanBanner";
 import { PasangServerKosp2Form } from "@/components/settings/PasangServerKosp2Form";
 import { PengamananCanaryCard } from "@/components/settings/PengamananCanaryCard";
 import { TransferBankCard } from "@/components/TransferBankCard";
@@ -94,7 +95,7 @@ import { useOnlineStatus } from "@/lib/hooks/useOnlineStatus";
 import { isDesktopRuntime } from "@/lib/runtime/app-runtime";
 import { nadaStat, type StatTone } from "@/lib/utils/stat-card";
 import {
-  DATABASE_PROVIDER_OPTIONS,
+  availableDatabaseProviders,
   type DatabaseProvider,
   describeProvider,
   providerNeedsEndpoint,
@@ -170,7 +171,7 @@ export default function SettingsPage() {
   const isHydrated = useHydrated();
   const isOnline = useOnlineStatus();
   const logoUrl = useAppLogo();
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading, logout } = useAuth();
   const { status: licenseStatus } = useLicenseStatus();
   const [selectedTab, setSelectedTab] = useState<SettingsTab>(readTabFromUrl);
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
@@ -180,9 +181,13 @@ export default function SettingsPage() {
   const [autoSyncError, setAutoSyncError] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
   const [tursoUrl, setTursoUrl] = useState<string>("");
-  const [tursoProvider, setTursoProvider] = useState<DatabaseProvider>("turso");
+  const [tursoProvider, setTursoProvider] =
+    useState<DatabaseProvider>("server_aplikasi");
   const [tursoAllowInsecure, setTursoAllowInsecure] = useState<boolean>(false);
   const [tursoTokenSaved, setTursoTokenSaved] = useState<boolean>(false);
+  const [legacyDirectDbAllowed, setLegacyDirectDbAllowed] =
+    useState<boolean>(false);
+  const [isLegacyDirectDb, setIsLegacyDirectDb] = useState<boolean>(false);
   const [tursoToken, setTursoToken] = useState<string>("");
   const [showTursoToken, setShowTursoToken] = useState<boolean>(false);
   const [tursoTestStatus, setTursoTestStatus] =
@@ -287,7 +292,15 @@ export default function SettingsPage() {
       // berikutnya akan menolak alamat LAN-nya sendiri.
       getDatabaseConfig()
         .then((config) => {
-          if (cancelled || !config.configured) return;
+          if (cancelled) return;
+          setLegacyDirectDbAllowed(config.legacyDirectDbAllowed ?? false);
+          setIsLegacyDirectDb(config.isLegacyDirectDb ?? false);
+          if (!config.configured) {
+            if (!config.legacyDirectDbAllowed) {
+              setTursoProvider("server_aplikasi");
+            }
+            return;
+          }
           setTursoUrl(config.databaseUrl);
           setTursoProvider(config.provider);
           setTursoAllowInsecure(config.allowInsecureTransport);
@@ -751,7 +764,8 @@ export default function SettingsPage() {
       await clearTursoConfig();
       setTursoUrl("");
       setTursoToken("");
-      setTursoProvider("turso");
+      setTursoProvider(legacyDirectDbAllowed ? "turso" : "server_aplikasi");
+      setIsLegacyDirectDb(false);
       setTursoAllowInsecure(false);
       setTursoTokenSaved(false);
       setTursoTestStatus(null);
@@ -1852,47 +1866,69 @@ export default function SettingsPage() {
                 </StatusBadge>
               </div>
 
+              {isLegacyDirectDb ? (
+                <div className="mt-5">
+                  <MigrasiServerAmanBanner
+                    onMigrated={(pesan) => {
+                      setFeedback({ type: "success", message: pesan });
+                      setIsLegacyDirectDb(false);
+                      logout();
+                    }}
+                  />
+                </div>
+              ) : null}
+
               <form onSubmit={handleTursoSave} className="mt-6 space-y-4">
                 <fieldset className="space-y-2">
                   <legend className="text-xs font-bold text-slate-300">
                     Jenis Database
                   </legend>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {DATABASE_PROVIDER_OPTIONS.map((option) => (
-                      <label
-                        key={option.value}
-                        className={`grid min-w-0 cursor-pointer gap-1 rounded-xl border p-3 text-xs leading-4 transition ${
-                          tursoProvider === option.value
-                            ? "border-cyan-400/60 bg-cyan-400/10 text-cyan-100"
-                            : "border-white/10 bg-slate-950/60 text-slate-400 hover:border-white/25"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 font-black">
-                          <input
-                            type="radio"
-                            name="settings-database-provider"
-                            value={option.value}
-                            checked={tursoProvider === option.value}
-                            onChange={() => {
-                              setTursoProvider(option.value);
-                              setTursoAllowInsecure(false);
-                              setTursoTestStatus(null);
-                            }}
-                            className="size-4 shrink-0 accent-cyan-400"
-                          />
-                          <span className="min-w-0 truncate">
-                            {option.label}
+                    {availableDatabaseProviders(legacyDirectDbAllowed).map(
+                      (option) => (
+                        <label
+                          key={option.value}
+                          className={`grid min-w-0 cursor-pointer gap-1 rounded-xl border p-3 text-xs leading-4 transition ${
+                            tursoProvider === option.value
+                              ? "border-cyan-400/60 bg-cyan-400/10 text-cyan-100"
+                              : "border-white/10 bg-slate-950/60 text-slate-400 hover:border-white/25"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 font-black">
+                            <input
+                              type="radio"
+                              name="settings-database-provider"
+                              value={option.value}
+                              checked={tursoProvider === option.value}
+                              onChange={() => {
+                                setTursoProvider(option.value);
+                                setTursoAllowInsecure(false);
+                                setTursoTestStatus(null);
+                              }}
+                              className="size-4 shrink-0 accent-cyan-400"
+                            />
+                            <span className="min-w-0 truncate">
+                              {option.label}
+                            </span>
                           </span>
-                        </span>
-                        <span className="font-normal opacity-80">
-                          {option.description}
-                        </span>
-                      </label>
-                    ))}
+                          <span className="font-normal opacity-80">
+                            {option.description}
+                          </span>
+                        </label>
+                      ),
+                    )}
                   </div>
                 </fieldset>
 
-                {providerNeedsEndpoint(tursoProvider) ? (
+                {tursoProvider === "server_aplikasi" ? (
+                  <div className="rounded-2xl border border-emerald-400/30 bg-emerald-950/25 p-4 text-[11px] font-bold leading-5 text-emerald-100">
+                    Perangkat terhubung ke Server Perusahaan (3-Tier) melalui
+                    pairing <code className="font-mono">KOSP2</code>. Tidak ada
+                    URL atau token database yang disimpan di perangkat ini.
+                    Gunakan formulir pairing di bawah untuk memasangkan atau
+                    mengganti server.
+                  </div>
+                ) : providerNeedsEndpoint(tursoProvider) ? (
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="space-y-1.5 text-xs font-bold text-slate-300 sm:col-span-2">
                       {tursoProvider === "turso"
@@ -2043,18 +2079,20 @@ export default function SettingsPage() {
                 ) : null}
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <button
-                    type="submit"
-                    disabled={tursoBusy || tursoTesting}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-400 px-5 text-xs font-black text-slate-950 shadow-lg shadow-cyan-950/20 transition hover:bg-cyan-300 disabled:opacity-50"
-                  >
-                    <Icon name="check" className="size-4" />
-                    <span>
-                      {tursoBusy
-                        ? "Menyimpan ke Vault..."
-                        : "Simpan Konfigurasi Database"}
-                    </span>
-                  </button>
+                  {tursoProvider !== "server_aplikasi" ? (
+                    <button
+                      type="submit"
+                      disabled={tursoBusy || tursoTesting}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-400 px-5 text-xs font-black text-slate-950 shadow-lg shadow-cyan-950/20 transition hover:bg-cyan-300 disabled:opacity-50"
+                    >
+                      <Icon name="check" className="size-4" />
+                      <span>
+                        {tursoBusy
+                          ? "Menyimpan ke Vault..."
+                          : "Simpan Konfigurasi Database"}
+                      </span>
+                    </button>
+                  ) : null}
 
                   <button
                     type="button"
@@ -2091,7 +2129,7 @@ export default function SettingsPage() {
                   savedProvider={tursoUrl ? tursoProvider : null}
                   onSwitched={(pesan) => {
                     setFeedback({ type: "success", message: pesan });
-                    window.location.reload();
+                    logout();
                   }}
                 />
               </div>

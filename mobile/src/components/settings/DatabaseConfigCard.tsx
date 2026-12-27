@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { MigrasiServerAmanBanner } from "@/components/settings/MigrasiServerAmanBanner";
 import { PasangServerKosp2Form } from "@/components/settings/PasangServerKosp2Form";
 import { Icon } from "@/components/ui/Icon";
 import { konfirmasiData } from "@/components/ui/KonfirmasiData";
 import { triggerHaptic } from "@/lib/client/haptics";
+import { useAuth } from "@/lib/context/AuthContext";
 import {
   clearTursoConfig,
   getDatabaseConfig,
@@ -14,7 +16,7 @@ import {
 } from "@/lib/gateways/turso-config";
 import { useConfirmDialog } from "@/lib/hooks/useConfirmDialog";
 import {
-  DATABASE_PROVIDER_OPTIONS,
+  availableDatabaseProviders,
   type DatabaseProvider,
   describeProvider,
   providerNeedsEndpoint,
@@ -31,11 +33,15 @@ export function DatabaseConfigCard({
   onNotify,
 }: DatabaseConfigCardProps) {
   const isSubmittingRef = useRef(false);
+  const { logout } = useAuth();
   const { konfirmasi, dialogKonfirmasi } = useConfirmDialog();
   const [tursoUrl, setTursoUrl] = useState("");
-  const [tursoProvider, setTursoProvider] = useState<DatabaseProvider>("turso");
+  const [tursoProvider, setTursoProvider] =
+    useState<DatabaseProvider>("server_aplikasi");
   const [tursoAllowInsecure, setTursoAllowInsecure] = useState(false);
   const [tursoTokenSaved, setTursoTokenSaved] = useState(false);
+  const [legacyDirectDbAllowed, setLegacyDirectDbAllowed] = useState(false);
+  const [isLegacyDirectDb, setIsLegacyDirectDb] = useState(false);
   const [tursoToken, setTursoToken] = useState("");
   const [showTursoToken, setShowTursoToken] = useState(false);
   const [tursoBusy, setTursoBusy] = useState(false);
@@ -50,7 +56,16 @@ export function DatabaseConfigCard({
     // alamat LAN-nya sendiri.
     getDatabaseConfig()
       .then((config) => {
-        if (cancelled || !config.configured) return;
+        if (cancelled) return;
+        setLegacyDirectDbAllowed(config.legacyDirectDbAllowed ?? false);
+        setIsLegacyDirectDb(config.isLegacyDirectDb ?? false);
+        if (!config.configured) {
+          if (!config.legacyDirectDbAllowed) {
+            setTursoProvider("server_aplikasi");
+            onProviderChange("server_aplikasi");
+          }
+          return;
+        }
         setTursoUrl(config.databaseUrl);
         setTursoProvider(config.provider);
         onProviderChange(config.provider);
@@ -194,8 +209,12 @@ export function DatabaseConfigCard({
       await clearTursoConfig();
       setTursoUrl("");
       setTursoToken("");
-      setTursoProvider("turso");
-      onProviderChange("turso");
+      const nextProvider: DatabaseProvider = legacyDirectDbAllowed
+        ? "turso"
+        : "server_aplikasi";
+      setTursoProvider(nextProvider);
+      onProviderChange(nextProvider);
+      setIsLegacyDirectDb(false);
       setTursoAllowInsecure(false);
       setTursoTokenSaved(false);
       setTursoTestStatus(null);
@@ -227,11 +246,20 @@ export function DatabaseConfigCard({
       </div>
 
       <div className="space-y-3 pt-1">
+        {isLegacyDirectDb ? (
+          <MigrasiServerAmanBanner
+            onMigrated={(pesan) => {
+              onNotify(pesan, 5000);
+              setIsLegacyDirectDb(false);
+              logout();
+            }}
+          />
+        ) : null}
         <fieldset className="space-y-2">
           <legend className="block text-[11px] font-bold text-slate-300">
             Jenis Database
           </legend>
-          {DATABASE_PROVIDER_OPTIONS.map((option) => (
+          {availableDatabaseProviders(legacyDirectDbAllowed).map((option) => (
             <label
               key={option.value}
               className={`grid min-w-0 cursor-pointer gap-1 rounded-xl border p-2.5 text-[11px] leading-4 transition ${
@@ -263,7 +291,13 @@ export function DatabaseConfigCard({
           ))}
         </fieldset>
 
-        {providerNeedsEndpoint(tursoProvider) ? (
+        {tursoProvider === "server_aplikasi" ? (
+          <div className="rounded-xl border border-emerald-400/30 bg-emerald-950/25 p-2.5 text-[11px] font-bold leading-4 text-emerald-100">
+            Perangkat terhubung ke Server Perusahaan (3-Tier) melalui pairing{" "}
+            <code className="font-mono">KOSP2</code>. Gunakan formulir di bawah
+            untuk memasangkan atau mengganti server.
+          </div>
+        ) : providerNeedsEndpoint(tursoProvider) ? (
           <div>
             <label
               htmlFor="turso-url-input"
@@ -320,7 +354,8 @@ export function DatabaseConfigCard({
           </label>
         ) : null}
 
-        {providerNeedsEndpoint(tursoProvider) ? (
+        {tursoProvider !== "server_aplikasi" &&
+        providerNeedsEndpoint(tursoProvider) ? (
           <div>
             <label
               htmlFor="turso-token-input"
@@ -369,14 +404,16 @@ export function DatabaseConfigCard({
         ) : null}
 
         <div className="flex flex-wrap gap-2 pt-1">
-          <button
-            type="button"
-            onClick={handleTursoSave}
-            disabled={tursoBusy || tursoTesting}
-            className="flex-1 min-h-10 rounded-xl bg-cyan-400 px-3 text-xs font-black text-slate-950 shadow-md active:scale-95 transition disabled:opacity-50"
-          >
-            {tursoBusy ? "Menyimpan..." : "Simpan ke Vault"}
-          </button>
+          {tursoProvider !== "server_aplikasi" ? (
+            <button
+              type="button"
+              onClick={handleTursoSave}
+              disabled={tursoBusy || tursoTesting}
+              className="flex-1 min-h-10 rounded-xl bg-cyan-400 px-3 text-xs font-black text-slate-950 shadow-md active:scale-95 transition disabled:opacity-50"
+            >
+              {tursoBusy ? "Menyimpan..." : "Simpan ke Vault"}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={handleTursoTest}
@@ -400,7 +437,7 @@ export function DatabaseConfigCard({
           savedProvider={tursoUrl ? tursoProvider : null}
           onSwitched={(pesan) => {
             onNotify(pesan, 5000);
-            window.location.reload();
+            logout();
           }}
         />
       </div>

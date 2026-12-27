@@ -64,6 +64,16 @@ export const DATABASE_PROVIDER_OPTIONS: readonly DatabaseProviderOption[] = [
   },
 ] as const;
 
+export function availableDatabaseProviders(
+  legacyDirectDbAllowed: boolean,
+): readonly DatabaseProviderOption[] {
+  if (legacyDirectDbAllowed) return DATABASE_PROVIDER_OPTIONS;
+  return DATABASE_PROVIDER_OPTIONS.filter(
+    (option) =>
+      option.value === "server_aplikasi" || option.value === "local_file",
+  );
+}
+
 export function isDatabaseProvider(value: unknown): value is DatabaseProvider {
   return (
     value === "turso" ||

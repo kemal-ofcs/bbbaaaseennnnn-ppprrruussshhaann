@@ -302,6 +302,7 @@ pub async fn desktop_get_bootstrap_status(
                 server_origin: origin,
                 reachable: false,
                 message: Some("Server perusahaan belum siap dihubungi.".into()),
+                legacy_direct_db_allowed: turso::legacy_direct_db_allowed(),
             });
         }
         return Ok(turso::BootstrapStatus {
@@ -314,6 +315,7 @@ pub async fn desktop_get_bootstrap_status(
             } else {
                 None
             },
+            legacy_direct_db_allowed: turso::legacy_direct_db_allowed(),
         });
     }
     match state.get_turso_client() {
@@ -330,6 +332,7 @@ pub async fn desktop_get_bootstrap_status(
             server_origin: String::new(),
             reachable: false,
             message: Some(error.message),
+            legacy_direct_db_allowed: turso::legacy_direct_db_allowed(),
         }),
         Err(error) => Err(error),
     }
@@ -438,6 +441,7 @@ fn resolve_bootstrap_turso_config(
     let requested_provider = provider
         .or_else(|| stored.as_ref().map(|config| config.provider))
         .unwrap_or_default();
+    turso::ensure_provider_allowed_for_save(requested_provider)?;
 
     if requested_provider.is_local_file() {
         // Lokasi berkas hub ditentukan di sini persis seperti pada
@@ -690,6 +694,13 @@ pub async fn desktop_login(
                         "Perangkat ini telah dicabut oleh Superadmin. Hubungi Superadmin untuk memulihkan akses.",
                     ));
                 }
+                if let Ok(conn) = storage::database(&state.data_dir) {
+                    let allowed = super::sync::allowed_snapshot_tables_for_permissions(
+                        &operator.permissions,
+                        operator.is_superadmin,
+                    );
+                    let _ = super::sync::purge_disallowed_local_tables(&conn, &allowed);
+                }
                 clear_totp_failures(&identifier);
                 storage::audit(
                     &state.data_dir,
@@ -832,6 +843,13 @@ pub async fn desktop_login(
                         license: license_grant,
                         root_terdeteksi,
                     });
+                if let Ok(conn) = storage::database(&state.data_dir) {
+                    let allowed = super::sync::allowed_snapshot_tables_for_permissions(
+                        &operator.permissions,
+                        operator.is_superadmin,
+                    );
+                    let _ = super::sync::purge_disallowed_local_tables(&conn, &allowed);
+                }
 
                 return Ok(DesktopLoginResult {
                     sukses: true,
@@ -1007,6 +1025,13 @@ pub async fn desktop_login(
         license: license_grant,
         root_terdeteksi,
     });
+    if let Ok(conn) = storage::database(&state.data_dir) {
+        let allowed = super::sync::allowed_snapshot_tables_for_permissions(
+            &credential.operator.permissions,
+            credential.operator.is_superadmin,
+        );
+        let _ = super::sync::purge_disallowed_local_tables(&conn, &allowed);
+    }
     Ok(DesktopLoginResult {
         sukses: true,
         pesan: "Database cloud tidak terjangkau. Login memakai snapshot offline tervalidasi."
@@ -2884,6 +2909,7 @@ pub async fn desktop_save_turso_config(
     let provider = provider
         .or_else(|| stored.as_ref().map(|config| config.provider))
         .unwrap_or_default();
+    turso::ensure_provider_allowed_for_save(provider)?;
     let allow_insecure_transport = allow_insecure_transport
         .or_else(|| {
             stored
@@ -2940,6 +2966,7 @@ pub async fn desktop_test_turso_connection(
         let provider = provider
             .or_else(|| stored.as_ref().map(|config| config.provider))
             .unwrap_or_default();
+        turso::ensure_provider_allowed_for_save(provider)?;
         let allow_insecure_transport = allow_insecure_transport
             .or_else(|| {
                 stored

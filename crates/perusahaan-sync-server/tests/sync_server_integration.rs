@@ -946,3 +946,295 @@ async fn readiness_pending_menjawab_503_db_migrating_dan_health_200() {
     .unwrap();
     assert_eq!(health_json2["schemaReady"], true);
 }
+
+#[tokio::test]
+async fn e2e_role_scoped_pull_dan_pc_bersama() {
+    let dir = TempDir::new().expect("tempdir");
+    let (app, turso) = setup_app(&dir).await;
+
+    // Seed data lintas domain & setting sensitif vs operasional.
+    turso
+        .query_one(
+            "INSERT INTO keu_akun (id_akun, kode, nama, kelompok, saldo_normal, is_aktif)
+             VALUES ('akun-1', '1-1101', 'Kas Perusahaan', 'Aset', 'Debit', 1);",
+            vec![],
+        )
+        .await
+        .expect("seed keu_akun");
+    // Seed karyawan induk untuk FK `salary_configs.id_karyawan -> master_data(id_unik)`.
+    turso
+        .query_one(
+            "INSERT OR IGNORE INTO tbl_shift (id_shift, kode_shift, nama_shift, jam_masuk, jam_pulang, awal_absen_menit, batas_masuk_menit, toleransi_masuk_menit, jam_kerja_normal_menit, istirahat_menit, batas_pulang_menit, offset_istirahat_mulai, offset_generate_alfa, buffer_shift_malam_menit)
+             VALUES (1, 'SHF-UJI', 'Shift Uji', '08:00', '17:00', 60, 60, 15, 480, 60, 120, 240, 120, 120);",
+            vec![],
+        )
+        .await
+        .expect("seed tbl_shift");
+    turso
+        .query_one(
+            "INSERT INTO master_data (id_unik, kode_karyawan, nama, divisi, id_shift, status_aktif, token_absensi, qr_code, created_at)
+             VALUES ('emp-1', 'KRY-001', 'Karyawan Uji', 'Operasional', 1, 'Aktif', 'tok-emp-1', 'emp-1|tok-emp-1', datetime('now'));",
+            vec![],
+        )
+        .await
+        .expect("seed master_data");
+    turso
+        .query_one(
+            "INSERT INTO salary_configs (id, id_karyawan, rate_per_hour, ptkp_status, effective_date, created_by, created_at, salary_type, daily_rate)
+             VALUES ('sal-1', 'emp-1', 25000, 'TK/0', '2026-01-01', 'superadmin', datetime('now'), 'HOURLY', 0);",
+            vec![],
+        )
+        .await
+        .expect("seed salary_configs");
+    turso
+        .query_one(
+            "INSERT INTO inventory_unit (id_unit, id_barang, kode_unit, created_at, updated_at)
+             VALUES ('unit-1', 'brg-1', 'U-001', datetime('now'), datetime('now'));",
+            vec![],
+        )
+        .await
+        .expect("seed inventory_unit");
+    turso
+        .query_one(
+            "INSERT INTO drv_jenis_kendaraan (id_jenis, nama, tarif, status_aktif)
+             VALUES ('jns-1', 'Mobil Box', 150000, 1);",
+            vec![],
+        )
+        .await
+        .expect("seed drv_jenis_kendaraan");
+    turso
+        .query_one(
+            "INSERT INTO drv_upah_bayar (id_bayar, jenis, id_karyawan, tanggal, total, dicatat_oleh)
+             VALUES ('byr-1', 'Bayar', 'emp-1', '2026-01-15', 150000, 'superadmin');",
+            vec![],
+        )
+        .await
+        .expect("seed drv_upah_bayar");
+    turso
+        .query_one(
+            "INSERT INTO hr_cabang (id_cabang, nama, is_aktif)
+             VALUES ('cbg-1', 'Cabang Pusat', 1);",
+            vec![],
+        )
+        .await
+        .expect("seed hr_cabang");
+    turso
+        .query_one(
+            "INSERT INTO setting_gex_system (key, value) VALUES ('web_instance_id', 'inst-rahasia-123')
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
+            vec![],
+        )
+        .await
+        .expect("seed web_instance_id");
+    turso
+        .query_one(
+            "INSERT INTO setting_gex_system (key, value) VALUES ('anti_double_scan_seconds', '45')
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
+            vec![],
+        )
+        .await
+        .expect("seed anti_double_scan_seconds");
+
+    let scanner_role_id = seed_role_with_perms(
+        &turso,
+        "scanner_scope",
+        "Scanner Scope",
+        &["home.view", "scanner.use", "sync.view"],
+    )
+    .await;
+    let driver_role_id = seed_role_with_perms(
+        &turso,
+        "driver_scope",
+        "Driver Scope",
+        &["trip.report", "sync.view"],
+    )
+    .await;
+    let keuangan_role_id = seed_role_with_perms(
+        &turso,
+        "keuangan_scope",
+        "Keuangan Scope",
+        &["accounting.view", "loan.view", "sync.view"],
+    )
+    .await;
+    let upah_driver_role_id = seed_role_with_perms(
+        &turso,
+        "upah_driver_scope",
+        "Upah Driver Scope",
+        &["trip.pay", "sync.view"],
+    )
+    .await;
+
+    for (kode, nama, username, email, hp, role_id) in [
+        ("OPRS01", "Petugas Scanner", "scanner_scope", "scanner@perusahaan.local", "081200000011", scanner_role_id),
+        ("OPRD01", "Driver Lapangan", "driver_scope", "driver@perusahaan.local", "081200000012", driver_role_id),
+        ("OPRK01", "Staf Keuangan", "keuangan_scope", "keuangan@perusahaan.local", "081200000013", keuangan_role_id),
+        ("OPRU01", "Admin Upah Driver", "upah_driver_scope", "upah@perusahaan.local", "081200000014", upah_driver_role_id),
+    ] {
+        turso
+            .create_operator(&json!({
+                "kode_operator": kode,
+                "nama_operator": nama,
+                "username": username,
+                "email": email,
+                "no_hp": hp,
+                "password": "RahasiaUji!123",
+                "role_id": role_id,
+                "status": "Aktif",
+            }))
+            .await
+            .expect("create operator");
+    }
+
+    seed_approved_device(&turso, "D-PC1", "sec-pc1").await;
+
+    async fn login_and_pull(
+        app: &axum::Router,
+        username: &str,
+    ) -> (StatusCode, Value) {
+        let (st, login_body) = post_json(
+            app,
+            "/_sync/auth/login",
+            json!({
+                "kodePerangkat": "D-PC1",
+                "deviceSecret": "sec-pc1",
+                "username": username,
+                "password": "RahasiaUji!123",
+            }),
+            &[],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "login {username} gagal: {login_body}");
+        let bearer = format!("Bearer {}", login_body["accessToken"].as_str().unwrap());
+        post_json(
+            app,
+            "/_sync/pull",
+            json!({ "lastRevision": 0, "tombstoneCursor": 0 }),
+            &[("authorization", &bearer), ("x-device-secret", "sec-pc1")],
+        )
+        .await
+    }
+
+    // 1. Scanner: nol payroll, keuangan, inventaris, driver, HR, dan setting sensitif.
+    let (st_s, pull_s) = login_and_pull(&app, "scanner_scope").await;
+    assert_eq!(st_s, StatusCode::OK, "scanner pull gagal: {pull_s}");
+    let snap_s = pull_s["snapshot"].as_object().expect("snapshot scanner");
+    for forbidden in [
+        "accountingAccounts",
+        "salaryConfigs",
+        "payrollRuns",
+        "inventoryUnits",
+        "vehicleTypes",
+        "tripPayments",
+        "hrBranches",
+    ] {
+        assert!(!snap_s.contains_key(forbidden), "scanner tidak boleh terima {forbidden}");
+    }
+    if let Some(pulse_s) = pull_s["pulse"].as_object() {
+        for forbidden_table in ["keu_akun", "salary_configs", "drv_jenis_kendaraan", "drv_upah_bayar", "hr_cabang"] {
+            assert!(!pulse_s.contains_key(forbidden_table), "pulse scanner bocor {forbidden_table}");
+        }
+    }
+    let settings_s = snap_s["settings"].as_array().expect("settings scanner");
+    assert!(!settings_s.iter().any(|r| r["key"].as_str() == Some("web_instance_id")));
+    assert!(settings_s.iter().any(|r| r["key"].as_str() == Some("anti_double_scan_seconds")));
+
+    // 2. Driver (`trip.report`): dapat drv_jenis_kendaraan, tapi TIDAK drv_upah_bayar / keuangan / payroll / HR / inventaris.
+    let (st_d, pull_d) = login_and_pull(&app, "driver_scope").await;
+    assert_eq!(st_d, StatusCode::OK, "driver pull gagal: {pull_d}");
+    let snap_d = pull_d["snapshot"].as_object().expect("snapshot driver");
+    assert_eq!(snap_d["vehicleTypes"].as_array().map(|a| a.len()), Some(1));
+    for forbidden in [
+        "tripPayments",
+        "tripPaymentLines",
+        "accountingAccounts",
+        "salaryConfigs",
+        "hrBranches",
+        "inventoryUnits",
+    ] {
+        assert!(!snap_d.contains_key(forbidden), "driver tidak boleh terima {forbidden}");
+    }
+
+    // 3. Upah Driver (`trip.pay`): dapat drv_jenis_kendaraan & drv_upah_bayar, tetap tanpa keuangan/payroll.
+    let (st_u, pull_u) = login_and_pull(&app, "upah_driver_scope").await;
+    assert_eq!(st_u, StatusCode::OK, "upah driver pull gagal: {pull_u}");
+    let snap_u = pull_u["snapshot"].as_object().expect("snapshot upah driver");
+    assert_eq!(snap_u["vehicleTypes"].as_array().map(|a| a.len()), Some(1));
+    assert_eq!(snap_u["tripPayments"].as_array().map(|a| a.len()), Some(1));
+    assert!(!snap_u.contains_key("accountingAccounts"));
+    assert!(!snap_u.contains_key("salaryConfigs"));
+
+    // 4. Keuangan: dapat keu_akun, tetap tanpa payroll/driver/HR/inventaris.
+    let (st_k, pull_k) = login_and_pull(&app, "keuangan_scope").await;
+    assert_eq!(st_k, StatusCode::OK, "keuangan pull gagal: {pull_k}");
+    let snap_k = pull_k["snapshot"].as_object().expect("snapshot keuangan");
+    assert!(snap_k["accountingAccounts"]
+        .as_array()
+        .is_some_and(|a| a.iter().any(|row| row["id_akun"].as_str() == Some("akun-1"))));
+    for forbidden in ["salaryConfigs", "vehicleTypes", "hrBranches", "inventoryUnits"] {
+        assert!(!snap_k.contains_key(forbidden), "keuangan tidak boleh terima {forbidden}");
+    }
+
+    // 5. Siklus PC Bersama pada SQLite lokal nyata.
+    let local_dir = TempDir::new().expect("local dir");
+    perusahaan_core::desktop::storage::initialize(local_dir.path()).expect("init local db");
+    let local_state = perusahaan_core::desktop::config::DesktopState {
+        server_origin: std::sync::RwLock::new("http://localhost:3000".to_owned()),
+        offline_max_age_hours: 24,
+        data_dir: local_dir.path().to_path_buf(),
+        http: ServerConfig::build_http_client().expect("http"),
+        turso_config: std::sync::RwLock::new(None),
+        session: std::sync::Mutex::new(None),
+        vault_lock: std::sync::Mutex::new(()),
+    };
+    let wrapped_k = json!({ "snapshot": pull_k["snapshot"] });
+    perusahaan_core::sync::apply_snapshot_with_pulse(&local_state, &wrapped_k, None)
+        .expect("apply keuangan snapshot");
+    {
+        let conn = perusahaan_core::desktop::storage::database(local_dir.path()).expect("db");
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM keu_akun WHERE id_akun = 'akun-1';",
+                [],
+                |r| r.get(0),
+            )
+            .expect("count keu_akun awal");
+        assert_eq!(count, 1);
+
+        // Ganti akun ke Scanner -> purge lokal harus mengosongkan keu_akun & revision cache-nya.
+        let scanner_allowed = perusahaan_core::sync::allowed_snapshot_tables_for_permissions(
+            &["home.view".into(), "scanner.use".into(), "sync.view".into()],
+            false,
+        );
+        let purged = perusahaan_core::sync::purge_disallowed_local_tables(&conn, &scanner_allowed)
+            .expect("purge saat ganti ke scanner");
+        assert!(purged >= 11);
+        let count_after: i64 = conn
+            .query_row("SELECT COUNT(*) FROM keu_akun;", [], |r| r.get(0))
+            .expect("count keu_akun setelah purge");
+        assert_eq!(count_after, 0);
+        let rev_after: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM desktop_entity_revision WHERE domain = 'accounting-account';",
+                [],
+                |r| r.get(0),
+            )
+            .expect("rev cache setelah purge");
+        assert_eq!(rev_after, 0);
+    }
+
+    // Keuangan login kembali -> pull ulang & apply snapshot mengisi kembali keu_akun.
+    let (st_k2, pull_k2) = login_and_pull(&app, "keuangan_scope").await;
+    assert_eq!(st_k2, StatusCode::OK);
+    let wrapped_k2 = json!({ "snapshot": pull_k2["snapshot"] });
+    perusahaan_core::sync::apply_snapshot_with_pulse(&local_state, &wrapped_k2, None)
+        .expect("re-apply keuangan snapshot");
+    let conn = perusahaan_core::desktop::storage::database(local_dir.path()).expect("db2");
+    let count_restored: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM keu_akun WHERE id_akun = 'akun-1';",
+            [],
+            |r| r.get(0),
+        )
+        .expect("count keu_akun restored");
+    assert_eq!(count_restored, 1);
+}

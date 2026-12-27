@@ -9,7 +9,7 @@ use super::payroll_seed;
 
 const DATABASE_NAME: &str = "desktop-security.db";
 
-pub(crate) fn database(path: &Path) -> Result<Connection, CommandError> {
+pub fn database(path: &Path) -> Result<Connection, CommandError> {
     let connection =
         Connection::open(path.join(DATABASE_NAME)).map_err(|_| CommandError::internal())?;
     connection

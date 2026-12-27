@@ -86,9 +86,26 @@ pub enum DatabaseProvider {
 }
 
 /// Apakah mode 2-tier langsung (`turso` / `self_hosted`) masih diizinkan.
-/// Pada Tahap 3A selalu aktif untuk transisi; akan dikunci ke debug/feature di Tahap 3B.
-pub fn legacy_direct_db_allowed() -> bool {
-    true
+/// Di build rilis hanya aktif bila dikompilasi dengan feature `legacy-direct-db`.
+pub const fn legacy_direct_db_allowed() -> bool {
+    cfg!(any(debug_assertions, feature = "legacy-direct-db"))
+}
+
+pub fn ensure_provider_allowed_with_flag(
+    provider: DatabaseProvider,
+    allow_legacy: bool,
+) -> Result<(), CommandError> {
+    if !allow_legacy && matches!(provider, DatabaseProvider::Turso | DatabaseProvider::SelfHosted) {
+        return Err(CommandError::new(
+            "LEGACY_DIRECT_DB_DISABLED",
+            "Mode koneksi database langsung (2-tier) sudah dipensiunkan pada build rilis. Gunakan pairing KOSP2 (Server Perusahaan 3-Tier) atau Mode Database Lokal.",
+        ));
+    }
+    Ok(())
+}
+
+pub fn ensure_provider_allowed_for_save(provider: DatabaseProvider) -> Result<(), CommandError> {
+    ensure_provider_allowed_with_flag(provider, legacy_direct_db_allowed())
 }
 
 impl DatabaseProvider {
@@ -544,6 +561,8 @@ pub struct BootstrapStatus {
     pub reachable: bool,
     /// Alasan `reachable = false`, apa adanya dari klien Turso.
     pub message: Option<String>,
+    /// Apakah mode 2-tier langsung diizinkan oleh build saat ini.
+    pub legacy_direct_db_allowed: bool,
 }
 
 impl BootstrapStatus {
@@ -555,6 +574,7 @@ impl BootstrapStatus {
             server_origin,
             reachable: false,
             message: Some(error.message.clone()),
+            legacy_direct_db_allowed: legacy_direct_db_allowed(),
         }
     }
 }
@@ -5397,6 +5417,7 @@ impl TursoClient {
             server_origin: self.base_url.origin().ascii_serialization(),
             reachable: true,
             message: None,
+            legacy_direct_db_allowed: legacy_direct_db_allowed(),
         })
     }
 
@@ -15715,5 +15736,25 @@ mod tests {
         assert!(
             assert_attendance_precondition("employee", "update", &payload, Some(&berubah)).is_ok()
         );
+    }
+
+    #[test]
+    fn ensure_provider_allowed_blocks_legacy_when_disabled() {
+        assert!(ensure_provider_allowed_with_flag(DatabaseProvider::AppServer, false).is_ok());
+        assert!(ensure_provider_allowed_with_flag(DatabaseProvider::LocalFile, false).is_ok());
+        assert_eq!(
+            ensure_provider_allowed_with_flag(DatabaseProvider::Turso, false)
+                .unwrap_err()
+                .code,
+            "LEGACY_DIRECT_DB_DISABLED"
+        );
+        assert_eq!(
+            ensure_provider_allowed_with_flag(DatabaseProvider::SelfHosted, false)
+                .unwrap_err()
+                .code,
+            "LEGACY_DIRECT_DB_DISABLED"
+        );
+        assert!(ensure_provider_allowed_with_flag(DatabaseProvider::Turso, true).is_ok());
+        assert!(ensure_provider_allowed_with_flag(DatabaseProvider::SelfHosted, true).is_ok());
     }
 }

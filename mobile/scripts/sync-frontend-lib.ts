@@ -40,6 +40,7 @@ const filesToCopy = [
   // Tahap 1 & 3A keamanan: akun jebakan Canary, pairing KOSP2, dan guard rilis Anti-RE.
   "components/settings/PengamananCanaryCard.tsx",
   "components/settings/PasangServerKosp2Form.tsx",
+  "components/settings/MigrasiServerAmanBanner.tsx",
   "components/ReleaseHardeningGuard.tsx",
   "lib/db.ts",
   "lib/db-schema.ts",
