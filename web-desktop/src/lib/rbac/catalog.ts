@@ -174,6 +174,16 @@ export const PERMISSION_CATALOG = [
     name: "Export Laporan & Slip Gaji",
     group: "Penggajian",
   },
+  {
+    key: "payroll.rapel.manage",
+    name: "Kelola Rapel Gaji",
+    group: "Penggajian",
+  },
+  {
+    key: "payroll.slip.send",
+    name: "Kirim Email Slip Gaji",
+    group: "Penggajian",
+  },
   { key: "inventory.view", name: "Lihat Inventaris", group: "Inventaris" },
   {
     key: "inventory.manage",
@@ -418,6 +428,8 @@ export const SENSITIVE_MUTATION_PERMISSIONS = new Set<PermissionKey>([
   "history.delete",
   "operational.edit",
   "operational.delete",
+  "payroll.rapel.manage",
+  "payroll.slip.send",
   // Menghapus riwayat reset menghilangkan satu-satunya jejak siapa yang pernah
   // mengajukan pemulihan beserta foto wajahnya. Tidak ikut paket bawaan Admin —
   // harus diberikan sadar lewat Role & Akses, sama seperti hak hapus data

@@ -28,12 +28,15 @@ import {
   type PayrollRunDetail,
   transitionPayrollStatus,
 } from "@/lib/gateways/payroll";
+import { drainSlipEmailGateway } from "@/lib/gateways/payroll-slip-email";
+import { syncNow } from "@/lib/gateways/sync-status";
 import {
   bacaPajakSnapshot,
   catatanPajakRun,
   LABEL_TANDA_PAJAK,
   labelPph,
 } from "@/lib/validations/pajak";
+import { IZIN_SLIP_EMAIL_KIRIM } from "@/lib/validations/payroll-slip-email";
 import { IZIN_UNDUH, STATUS_RUN_TRANSFER } from "@/lib/validations/transfer";
 
 /*
@@ -237,6 +240,16 @@ export default function RunDetailClient() {
       });
       setTransition(null);
       await loadDetail(true);
+      if (
+        transition.target === "PAID" &&
+        hasPermission(user, IZIN_SLIP_EMAIL_KIRIM)
+      ) {
+        void syncNow()
+          .catch(() => undefined)
+          .finally(() => {
+            void drainSlipEmailGateway(false).catch(() => undefined);
+          });
+      }
     } catch (err) {
       triggerHaptic("error");
       setFeedback({

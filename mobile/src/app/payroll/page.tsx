@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MobileAppShell } from "@/components/MobileAppShell";
+import { PayrollNavTabs } from "@/components/payroll/PayrollNavTabs";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
 import { Icon } from "@/components/ui/Icon";
 import { MemuatHalaman } from "@/components/ui/MemuatHalaman";
@@ -350,6 +351,9 @@ Status: Estimasi Real-Time ${companyName}`;
             <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-emerald-300">
               Administrasi Payroll
             </p>
+            <div className="mb-2">
+              <PayrollNavTabs active="rekap" modeMobile />
+            </div>
             <Link
               href="/payroll/runs"
               onClick={() => triggerHaptic("light")}

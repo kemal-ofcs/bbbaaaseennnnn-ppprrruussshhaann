@@ -1234,6 +1234,8 @@ pub async fn desktop_get_payroll_recap(
     let (lembur_mode, lembur_potong) = crate::mobile::hr_pengajuan::lembur_spl(&conn, &period_start, &period_end)?;
     // Reimbursement mode `gaji` (HRIS v39). Cermin `reimburseGaji` di `computePayrollRecap`.
     let reimburse = crate::mobile::hr_pengajuan::reimburse_gaji(&conn, &period_end)?;
+    // Rapel gaji menunggu (v53). Cermin `rapelMenunggu` di `computePayrollRecap`.
+    let rapel_menunggu = crate::mobile::rapel::rapel_menunggu(&conn)?;
     // Run lain di tahun pajak yang sama sampai masa ini (fase 13, §29.3).
     let pembanding = muat_pembanding(&conn, &period_start)?;
     let masa = pajak::masa(&period_start);
@@ -1383,6 +1385,10 @@ pub async fn desktop_get_payroll_recap(
                 &masa,
                 pajak::status_pph(agg.jenis_personil.as_deref(), &agg.salary_type),
             );
+            let est_rapel: i64 = rapel_menunggu
+                .get(&agg.id_unik)
+                .map(|daftar| daftar.iter().map(|item| item.jumlah).sum())
+                .unwrap_or(0);
             let pay = PayrollCalculator::calculate_employee_pay(
                 &PayInput {
                     id_karyawan: &agg.id_unik,
@@ -1393,6 +1399,7 @@ pub async fn desktop_get_payroll_recap(
                     regular_minutes: jam_kerja_menit,
                     overtime_minutes: lembur_menit,
                     holiday_minutes: libur_menit,
+                    rapel: est_rapel,
                     pajak: KonteksPajak {
                         period_start: &period_start,
                         period_end: &period_end,
@@ -1476,6 +1483,7 @@ pub async fn desktop_get_payroll_recap(
                 lembur_tanpa_spl_menit: potong.tanpa_spl,
                 lembur_dipotong_menit: potong.lembur + potong.libur_total,
                 est_reimburse,
+                est_rapel,
                 jenis_personil: agg.jenis_personil,
                 keluar_pada: agg.keluar_pada,
                 ptkp_awal_tahun: agg.ptkp_awal_tahun,
@@ -1547,6 +1555,7 @@ pub async fn desktop_create_payroll_run(
     let kasbon_aktif =
         loan::pinjaman_aktif(&conn, &period_start.chars().take(7).collect::<String>())?;
     let reimburse = crate::mobile::hr_pengajuan::reimburse_gaji(&conn, &period_end)?;
+    let rapel_menunggu = crate::mobile::rapel::rapel_menunggu(&conn)?;
     let pembanding = muat_pembanding(&conn, &period_start)?;
     let masa = pajak::masa(&period_start);
 
@@ -1578,6 +1587,11 @@ pub async fn desktop_create_payroll_run(
             &masa,
             pajak::status_pph(row.jenis_personil.as_deref(), &row.salary_type),
         );
+        let rapel_ini = rapel_menunggu
+            .get(&row.id_karyawan)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let rapel_total: i64 = rapel_ini.iter().map(|item| item.jumlah).sum();
         let pay = PayrollCalculator::calculate_employee_pay(
             &PayInput {
                 id_karyawan: &row.id_karyawan,
@@ -1588,6 +1602,7 @@ pub async fn desktop_create_payroll_run(
                 regular_minutes: row.total_regular_minutes,
                 overtime_minutes: row.total_overtime_minutes,
                 holiday_minutes: row.total_holiday_minutes,
+                rapel: rapel_total,
                 pajak: KonteksPajak {
                     period_start: &period_start,
                     period_end: &period_end,
@@ -1625,6 +1640,7 @@ pub async fn desktop_create_payroll_run(
         let net = pay.net - Decimal::from(kasbon) + Decimal::from(total_reimburse);
         let deduction = deduction + Decimal::from(kasbon);
         let mut components_snapshot = pay.components;
+        components_snapshot.extend(crate::mobile::rapel::komponen_rapel(rapel_ini));
         components_snapshot.extend(loan::komponen_kasbon(&rincian_kasbon));
 
         let snapshot = json!({
@@ -1652,6 +1668,7 @@ pub async fn desktop_create_payroll_run(
             "bpjs_masa": pay.bpjs_masa,
             "tax": pay.tax,
             "pajak": pay.pajak,
+            "rapel": crate::mobile::rapel::rincian_rapel_json(rapel_ini),
             "kasbon": loan::rincian_kasbon_json(&rincian_kasbon),
             "reimburse": crate::mobile::hr_pengajuan::rincian_reimburse_json(&klaim_reimburse),
             "calculated_at": now.clone()
@@ -2556,6 +2573,7 @@ mod tests_pajak {
                 regular_minutes: 9_600,
                 overtime_minutes: 0,
                 holiday_minutes: 0,
+                rapel: 0,
                 pajak: KonteksPajak {
                     period_start: periode.0,
                     period_end: periode.1,

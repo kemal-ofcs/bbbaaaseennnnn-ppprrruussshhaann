@@ -3445,3 +3445,51 @@ html[data-theme="light"] button.stat-card:hover,
 html.light button.stat-card:hover {
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08) !important;
 }
+
+/* Navigasi kompak modul penggajian (Web/Desktop). */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.payroll-nav-bar {
+  border: 1px solid var(--app-border);
+  background-color: var(--app-tab-track);
+}
+html[data-theme="light"] .payroll-nav-bar,
+html.light .payroll-nav-bar {
+  background-color: #eef2f8;
+  border-color: #d6deec;
+}
+.payroll-nav-tab {
+  color: var(--app-text-muted);
+  border: 1px solid transparent;
+  background-color: transparent;
+}
+.payroll-nav-tab:not([data-active="true"]):hover {
+  background-color: rgb(255 255 255 / 6%);
+  color: var(--app-text);
+}
+html[data-theme="light"] .payroll-nav-tab:not([data-active="true"]):hover,
+html.light .payroll-nav-tab:not([data-active="true"]):hover {
+  background-color: rgb(255 255 255 / 85%);
+  color: #0f172a;
+}
+.payroll-nav-tab[data-active="true"] {
+  background: linear-gradient(
+    140deg,
+    var(--app-navy) 0%,
+    var(--app-navy-strong) 100%
+  );
+  box-shadow:
+    inset 0 -2px 0 #f6c453,
+    0 2px 6px rgb(10 26 79 / 22%);
+  color: #ffffff !important;
+}
+.payroll-nav-tab:focus-visible {
+  outline: 2px solid var(--app-gold);
+  outline-offset: -2px;
+}

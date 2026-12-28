@@ -10,9 +10,11 @@ import { MailSettingsCard } from "@/components/MailSettingsCard";
 import { NotifikasiTelegramCard } from "@/components/NotifikasiTelegramCard";
 import { PasswordRecoveryCard } from "@/components/PasswordRecoveryCard";
 import { PerangkatTerdaftarCard } from "@/components/PerangkatTerdaftarCard";
+import { DataPemotongCard } from "@/components/settings/DataPemotongCard";
 import { MigrasiServerAmanBanner } from "@/components/settings/MigrasiServerAmanBanner";
 import { PasangServerKosp2Form } from "@/components/settings/PasangServerKosp2Form";
 import { PengamananCanaryCard } from "@/components/settings/PengamananCanaryCard";
+import { SlipEmailSettingsCard } from "@/components/settings/SlipEmailSettingsCard";
 import { TransferBankCard } from "@/components/TransferBankCard";
 import { TwoFactorCard } from "@/components/TwoFactorCard";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -151,7 +153,7 @@ const SETTINGS_TABS = [
   { id: "absensi", icon: "scanner", label: "Absensi" },
   { id: "data", icon: "database", label: "Data & Sinkronisasi" },
   { id: "notifikasi", icon: "share", label: "Notifikasi" },
-  { id: "transfer", icon: "upload", label: "Transfer Bank" },
+  { id: "transfer", icon: "upload", label: "Gaji & Pajak" },
   { id: "lisensi", icon: "document", label: "Lisensi" },
 ] as const;
 
@@ -1452,7 +1454,11 @@ export default function SettingsPage() {
 
           {hasPermission(user, "payroll.config.manage") &&
           activeTab === "transfer" ? (
-            <TransferBankCard />
+            <div className="space-y-6">
+              <TransferBankCard />
+              <DataPemotongCard />
+              <SlipEmailSettingsCard />
+            </div>
           ) : null}
 
           {hasPermission(user, "settings.manage") ? (

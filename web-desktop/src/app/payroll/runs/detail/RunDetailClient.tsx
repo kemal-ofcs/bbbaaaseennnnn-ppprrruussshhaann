@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { PilihAkunBayar } from "@/components/keuangan/PilihAkunBayar";
 import { AuditTrailTimeline } from "@/components/payroll/AuditTrailTimeline";
 import { BerkasTransferPanel } from "@/components/payroll/BerkasTransfer";
+import { PanelSlipEmailRun } from "@/components/payroll/PanelSlipEmailRun";
 import { RunStatusBadge } from "@/components/payroll/RunStatusBadge";
 import { SlipGajiPrintView } from "@/components/payroll/SlipGajiPrintView";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
@@ -19,19 +20,24 @@ import { TabBar } from "@/components/ui/TabBar";
 import { canAccessArea, hasPermission } from "@/lib/auth/access";
 import { canApprovePayrollRun } from "@/lib/constants/payroll";
 import { useAuth } from "@/lib/context/AuthContext";
+import { getCompanyProfile } from "@/lib/gateways/company-profile";
 import {
   getPayrollRunDetail,
   type PayrollItemRow,
   type PayrollRunDetail,
   transitionPayrollStatus,
 } from "@/lib/gateways/payroll";
+import { drainSlipEmailGateway } from "@/lib/gateways/payroll-slip-email";
+import { syncNow } from "@/lib/gateways/sync-status";
 import { useHydrated } from "@/lib/hooks/useHydrated";
+import { isDesktopRuntime } from "@/lib/runtime/app-runtime";
 import {
   bacaPajakSnapshot,
   catatanPajakRun,
   LABEL_TANDA_PAJAK,
   labelPph,
 } from "@/lib/validations/pajak";
+import { IZIN_SLIP_EMAIL_KIRIM } from "@/lib/validations/payroll-slip-email";
 import { IZIN_UNDUH, STATUS_RUN_TRANSFER } from "@/lib/validations/transfer";
 
 const IDR = new Intl.NumberFormat("id-ID", {
@@ -49,9 +55,15 @@ export default function RunDetailClient() {
 
   const [detail, setDetail] = useState<PayrollRunDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"items" | "audit" | "transfer">(
-    "items",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "items" | "audit" | "transfer" | "slip-email"
+  >("items");
+  const [kop, setKop] = useState<{
+    companyName?: string;
+    branchName?: string;
+    address?: string;
+    phone?: string;
+  }>({});
   const [selectedSlip, setSelectedSlip] = useState<PayrollItemRow | null>(null);
 
   const [transitionModalOpen, setTransitionModalOpen] = useState(false);
@@ -96,6 +108,16 @@ export default function RunDetailClient() {
       return;
     }
     void loadDetail();
+    void getCompanyProfile()
+      .then((p) =>
+        setKop({
+          companyName: p.company_name ?? undefined,
+          branchName: p.branch_name ?? undefined,
+          address: p.address ?? undefined,
+          phone: p.phone ?? undefined,
+        }),
+      )
+      .catch(() => undefined);
   }, [isHydrated, authLoading, isAuthenticated, user, loadDetail, router]);
 
   const handleOpenTransition = (status: string) => {
@@ -137,6 +159,20 @@ export default function RunDetailClient() {
         message: `Status batch berhasil diubah menjadi ${targetStatus}.`,
       });
       await loadDetail();
+      if (
+        targetStatus === "PAID" &&
+        hasPermission(user, IZIN_SLIP_EMAIL_KIRIM)
+      ) {
+        if (isDesktopRuntime()) {
+          void syncNow()
+            .catch(() => undefined)
+            .finally(() => {
+              void drainSlipEmailGateway(false).catch(() => undefined);
+            });
+        } else {
+          void drainSlipEmailGateway(false).catch(() => undefined);
+        }
+      }
     } catch (err: unknown) {
       setFeedback({
         type: "error",
@@ -333,11 +369,22 @@ export default function RunDetailClient() {
             ...(canTransfer
               ? [{ id: "transfer" as const, label: "Berkas Transfer" }]
               : []),
+            ...(currentStatus === "PAID"
+              ? [{ id: "slip-email" as const, label: "Email Slip Gaji" }]
+              : []),
           ]}
         />
 
         {activeTab === "transfer" && canTransfer ? (
           <BerkasTransferPanel runId={runId} status={currentStatus} />
+        ) : null}
+
+        {activeTab === "slip-email" && currentStatus === "PAID" ? (
+          <PanelSlipEmailRun
+            runId={runId}
+            runStatus={currentStatus}
+            onStatusChanged={() => void loadDetail()}
+          />
         ) : null}
 
         {activeTab === "items" && catatanPajak ? (
@@ -552,7 +599,14 @@ export default function RunDetailClient() {
                 </button>
               </div>
               <div className="max-h-[70vh] overflow-y-auto p-2 bg-slate-950/40 rounded-lg border border-slate-800">
-                <SlipGajiPrintView run={run} item={selectedSlip} />
+                <SlipGajiPrintView
+                  run={run}
+                  item={selectedSlip}
+                  companyName={kop.companyName}
+                  branchName={kop.branchName}
+                  address={kop.address}
+                  phone={kop.phone}
+                />
               </div>
             </div>
           </Modal>

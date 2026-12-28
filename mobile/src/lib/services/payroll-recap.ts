@@ -16,6 +16,7 @@ import {
   type PayrollComponent,
   type TaxRule,
 } from "@/lib/services/payroll-calculator";
+import { rapelMenunggu } from "@/lib/services/payroll-rapel";
 import { HARI_HADIR_SQL } from "@/lib/validations/driver";
 import { karyawanRekap } from "@/lib/validations/hr-keluar";
 import { komponenKasbon, potongKasbon } from "@/lib/validations/loan";
@@ -28,6 +29,10 @@ import {
   ringkasPembanding,
   statusPph,
 } from "@/lib/validations/pajak";
+import {
+  komponenRapel,
+  rincianRapelJson,
+} from "@/lib/validations/payroll-rapel";
 
 export interface HolidayWorkEntry {
   tanggal: string;
@@ -89,6 +94,8 @@ export interface PayrollRecapRow {
    * setelah kasbon; tidak ikut bruto, PPh 21, dan BPJS.
    */
   est_reimburse: number;
+  /** Rapel gaji menunggu (v53): masuk tunjangan & bruto, di luar dasar BPJS. */
+  est_rapel: number;
   /** Konteks masa pajak (fase 13), dibaca `KOLOM_PAJAK_SQL`; cermin Rust. */
   jenis_personil: string | null;
   keluar_pada: string | null;
@@ -311,6 +318,7 @@ export async function computePayrollRecap(
     cuti,
     spl,
     reimburse,
+    rapelAktif,
     pembanding,
     holidayEntries,
   ] = await Promise.all([
@@ -387,6 +395,8 @@ export async function computePayrollRecap(
     lemburSpl(client, periodStart, periodEnd),
     // Reimbursement mode `gaji` (§19.4): cermin `hr_pengajuan::reimburse_gaji`.
     reimburseGaji(client, periodEnd),
+    // Rapel gaji menunggu (v53): cermin `rapel::rapel_menunggu`.
+    rapelMenunggu(client),
     // Run lain di tahun pajak yang sama sampai masa ini (fase 13, §29.3).
     loadPembanding(client, periodStart),
     loadHolidayWorkEntries(client, periodStart, periodEnd),
@@ -426,6 +436,8 @@ export async function computePayrollRecap(
     const keluarPada =
       row.keluar_pada === null ? null : String(row.keluar_pada);
     const ptkpAwalTahun = String(row.ptkp_awal_tahun || "TK/0");
+    const rapel = rapelAktif.get(idKaryawan) ?? [];
+    const rapelTotal = rapel.reduce((n, item) => n + item.jumlah, 0);
 
     // Satu fungsi untuk kedua skema, cerminan `calculate_employee_pay` di
     // payroll/engine.rs. Hasilnya dipakai pratinjau DAN pembekuan run.
@@ -439,6 +451,7 @@ export async function computePayrollRecap(
         regularMinutes: jamKerjaMenit,
         overtimeMinutes: lemburMenit,
         holidayMinutes: liburMenit,
+        rapel: rapelTotal,
         pajak: {
           periodStart,
           periodEnd,
@@ -500,11 +513,16 @@ export async function computePayrollRecap(
       overtime_salary: pay.overtime,
       workday_overtime_salary: pay.workdayOvertime,
       holiday_salary: pay.holidaySalary,
-      components: [...pay.components, ...komponenKasbon(kasbon.rincian)],
+      components: [
+        ...pay.components,
+        ...komponenRapel(rapel),
+        ...komponenKasbon(kasbon.rincian),
+      ],
       bpjs: pay.bpjs,
       bpjs_masa: pay.bpjsMasa,
       tax: pay.tax,
       pajak: pay.pajak,
+      rapel: rincianRapelJson(rapel),
       kasbon: kasbon.rincian,
       reimburse: klaimReimburse.map(([id, nominal]) => ({
         id_pengajuan: id,
@@ -544,6 +562,7 @@ export async function computePayrollRecap(
       lembur_tanpa_spl_menit: lemburTanpaSpl,
       lembur_dipotong_menit: lemburDipotong,
       est_reimburse: estReimburse,
+      est_rapel: rapelTotal,
       jenis_personil: jenisPersonil,
       keluar_pada: keluarPada,
       ptkp_awal_tahun: ptkpAwalTahun,

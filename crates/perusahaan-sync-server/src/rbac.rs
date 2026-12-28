@@ -124,6 +124,7 @@ pub fn required_permissions_for_sync_route(
             "payroll.run.approve",
             "payroll.run.disburse",
         ],
+        ("payroll-rapel", "save" | "cancel") => &["payroll.rapel.manage"],
 
         _ => return None,
     };
@@ -208,7 +209,7 @@ mod tests {
 
     #[test]
     fn semua_canonical_sync_routes_terpetakan_ke_izin() {
-        assert_eq!(perusahaan_core::sync::CANONICAL_SYNC_ROUTES.len(), 94);
+        assert_eq!(perusahaan_core::sync::CANONICAL_SYNC_ROUTES.len(), 96);
         for &(domain, operation) in perusahaan_core::sync::CANONICAL_SYNC_ROUTES {
             assert!(
                 required_permissions_for_sync_route(domain, operation).is_some(),
@@ -247,6 +248,7 @@ mod tests {
     fn root_hybrid_blokir_sensitif_tapi_izinkan_scan_dan_driver_report() {
         for (domain, op) in [
             ("payroll", "create-run"),
+            ("payroll-rapel", "save"),
             ("loan", "save"),
             ("installment", "activate"),
             ("trip-payment", "create"),

@@ -4,6 +4,10 @@ import type { InStatement } from "@libsql/client";
 import { formatTanggalOperasional } from "@/lib/attendance/time-policy";
 import { db, ensureDbInitialized } from "@/lib/db";
 import {
+  isValidOperatorEmail,
+  normalizeOperatorEmail,
+} from "@/lib/operators/contact";
+import {
   type OrgKaryawan,
   orgDariDraft,
   orgStatements,
@@ -26,6 +30,7 @@ export interface KaryawanInput {
   divisi: string;
   jabatan_status?: string;
   no_hp?: string;
+  email?: string;
   lp: "L" | "P";
   id_shift: number;
   status_aktif?: "Aktif" | "Nonaktif";
@@ -39,6 +44,15 @@ export interface KaryawanInput {
   id_divisi?: string;
   id_jabatan?: string;
   id_atasan?: string;
+}
+
+function normalizeEmployeeEmail(raw?: string): string {
+  const clean = normalizeOperatorEmail(raw ?? "");
+  if (!clean) return "";
+  if (!isValidOperatorEmail(clean)) {
+    throw new Error("Format email karyawan tidak valid.");
+  }
+  return clean;
 }
 
 export function generateRandomToken(length = 8): string {
@@ -103,6 +117,7 @@ export async function importKaryawanMassal(drafts: KaryawanInput[]) {
       if (resolvedErr) throw new Error(resolvedErr);
       accepted.push({
         ...draft,
+        email: normalizeEmployeeEmail(draft.email),
         tanggal_daftar: resolvedDaftar,
         tanggal_mulai_aktif: resolvedMulai,
         tanggal_selesai_aktif: rawSelesai,
@@ -145,11 +160,11 @@ export async function importKaryawanMassal(drafts: KaryawanInput[]) {
       return [
         {
           sql: `INSERT INTO master_data (
-            id_unik, kode_karyawan, nama, divisi, jabatan_status, no_hp, lp,
+            id_unik, kode_karyawan, nama, divisi, jabatan_status, no_hp, email, lp,
             id_shift, status_aktif, tanggal_daftar, catatan, token_absensi,
             qr_code, status_qr, jenis_personil, tanggal_mulai_aktif,
             tanggal_selesai_aktif, status_backup, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Generated', ?, ?, ?, 'NORMAL', ?);`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Generated', ?, ?, ?, 'NORMAL', ?);`,
           args: [
             data.id_unik,
             data.kode_karyawan,
@@ -157,6 +172,7 @@ export async function importKaryawanMassal(drafts: KaryawanInput[]) {
             data.org.divisi,
             data.org.jabatan_status || data.jabatan_status || "-",
             data.no_hp || "",
+            data.email || "",
             data.lp,
             data.id_shift,
             data.status_aktif || "Aktif",
@@ -204,7 +220,7 @@ export async function getDaftarKaryawan(filter?: {
   let query = `
     SELECT
       m.id_unik, m.kode_karyawan, m.nama, m.divisi, m.jabatan_status,
-      m.no_hp, m.lp, m.id_shift, m.status_aktif, m.tanggal_daftar,
+      m.no_hp, m.email, m.lp, m.id_shift, m.status_aktif, m.tanggal_daftar,
       m.catatan, m.status_qr, m.jenis_personil, m.tanggal_mulai_aktif,
       m.tanggal_selesai_aktif, m.status_backup, s.nama_shift,
       m.id_cabang, m.id_divisi, m.id_jabatan, m.id_atasan, m.id_keluar,
@@ -275,7 +291,7 @@ export async function getKaryawanById(id_unik: string) {
     sql: `
       SELECT
         m.id_unik, m.kode_karyawan, m.nama, m.divisi, m.jabatan_status,
-        m.no_hp, m.lp, m.id_shift, m.status_aktif, m.tanggal_daftar,
+        m.no_hp, m.email, m.lp, m.id_shift, m.status_aktif, m.tanggal_daftar,
         m.catatan, m.status_qr, m.jenis_personil, m.tanggal_mulai_aktif,
         m.tanggal_selesai_aktif, m.status_backup, s.nama_shift,
         m.id_cabang, m.id_divisi, m.id_jabatan, m.id_atasan,
@@ -347,11 +363,11 @@ export async function susunTambahKaryawan(
   statements.push({
     sql: `
       INSERT INTO master_data (
-        id_unik, kode_karyawan, nama, divisi, jabatan_status, no_hp, lp,
+        id_unik, kode_karyawan, nama, divisi, jabatan_status, no_hp, email, lp,
         id_shift, status_aktif, tanggal_daftar, catatan, token_absensi, qr_code,
         status_qr, jenis_personil, tanggal_mulai_aktif, tanggal_selesai_aktif,
         status_backup, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Generated', ?, ?, ?, 'NORMAL', ?);
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Generated', ?, ?, ?, 'NORMAL', ?);
     `,
     args: [
       data.id_unik,
@@ -360,6 +376,7 @@ export async function susunTambahKaryawan(
       org.divisi,
       org.jabatan_status || data.jabatan_status || "-",
       data.no_hp || "",
+      normalizeEmployeeEmail(data.email),
       data.lp,
       data.id_shift,
       data.status_aktif || "Aktif",
@@ -464,6 +481,10 @@ export async function updateKaryawan(
   if (data.no_hp !== undefined) {
     updates.push("no_hp = ?");
     args.push(data.no_hp);
+  }
+  if (data.email !== undefined) {
+    updates.push("email = ?");
+    args.push(normalizeEmployeeEmail(data.email));
   }
   if (data.lp !== undefined) {
     updates.push("lp = ?");

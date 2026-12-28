@@ -9,6 +9,7 @@ import {
 } from "@/lib/gateways/sync-status";
 import { AutoAlfaRunner } from "./AutoAlfaRunner";
 import { AutoFotoCleanupRunner } from "./AutoFotoCleanupRunner";
+import { AutoSlipEmailRunner } from "./AutoSlipEmailRunner";
 import { AutoSyncRunner } from "./AutoSyncRunner";
 import { AutoTelegramRunner } from "./AutoTelegramRunner";
 import { AutoTutupBukuRunner } from "./AutoTutupBukuRunner";
@@ -79,6 +80,7 @@ export function MobileAppShell({
     <div className="mobile-shell min-h-dvh flex flex-col bg-slate-950 text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-200">
       <AutoAlfaRunner />
       <AutoSyncRunner />
+      <AutoSlipEmailRunner />
       <AutoTelegramRunner />
       <AutoTutupBukuRunner />
       <AutoFotoCleanupRunner />

@@ -616,6 +616,9 @@ Mobile) dan kembarannya `validations/accounting.ts` + `services/accounting.ts`.
   memaksa `is_aktif = 0`, di samping kunci kelompok/saldo normal yang sudah ada.
   Izin sensitif `accounting.account.delete` (di `NOT IN` seed Admin Rust dan
   `SENSITIVE_MUTATION_PERMISSIONS`); UI meminta mengetik `Hapus Permanen`. Akun
+  - Rapel gaji (v53, sentinel `-2050`, `REQUIRED_TABLE_COUNT` 114, 69 tabel snapshot, 96 rute): izin sensitif `payroll.rapel.manage` masuk `SENSITIVE_MUTATION_PERMISSIONS` dan dikecualikan dari seed Admin Rust.
+  - Pelaporan pajak & BPJS (v54, sentinel `-2051`, `REQUIRED_TABLE_COUNT` 115): tabel khusus cloud `app_lapor_setting`, 5 proxy `cloud_action` (`lapor-pajak/*`), izin ganda `payroll.export` + `hr.finance.view`.
+  - Slip gaji email otomatis (v55, sentinel `-2052`, `REQUIRED_TABLE_COUNT` 117): tabel khusus cloud `app_payroll_slip_setting` dan `payroll_slip_email`, kolom 4 lapis `master_data.email` (opsional tanpa `UNIQUE` DB), izin sensitif `payroll.slip.send` masuk `SENSITIVE_MUTATION_PERMISSIONS` dan dikecualikan dari seed Admin Rust, 6 proxy `cloud_action` (`payroll-slip-email/*`), transport email HTML + `reply_to`.
   nonaktif disembunyikan di Bagan Akun kecuali "Tampilkan akun nonaktif"
   dicentang; Neraca Saldo punya centang "Hanya akun bersaldo".
 - **Saldo tidak pernah disimpan**, jurnal append-only, pembatalan = jurnal
@@ -1670,7 +1673,7 @@ Aturan murni `desktop/payroll/pajak.rs` (disalin ke Mobile `payroll_admin/`)
 ↔ `validations/pajak.ts`, vektor sama (`validations/pajak.vektor.json`, V1–V12
 dan tepi; V2/V3 masa terakhir = hitungan sendiri, belum dicocokkan lampiran
 PMK 168); SQL dan konstanta diperiksa harfiah oleh `pajak.test.ts`. Sentinel
-`-2041`, `REQUIRED_TABLE_COUNT` tetap 107, 68 tabel snapshot, 90 rute, command
+`-2041`, `REQUIRED_TABLE_COUNT` tetap 107, 69 tabel snapshot, 96 rute, command
 Desktop 307 / Mobile 313, tanpa izin baru. Bukan nasihat pajak: §29.2 wajib
 dicek konsultan sebelum dipakai klien.
 

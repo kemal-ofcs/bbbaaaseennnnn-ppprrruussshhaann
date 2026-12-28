@@ -100,6 +100,9 @@ const expectedRoutes = [
   "payroll/salary-config",
   "payroll/tax-rule",
   "payroll/transition-status",
+  // Rapel gaji (v53): deteksi, simpan, dan batal.
+  "payroll-rapel/cancel",
+  "payroll-rapel/save",
   "personnel-photo/delete",
   "personnel-photo/save",
   "setting/update",
@@ -132,6 +135,8 @@ const expectedSnapshotTriples = [
   "payrollRuns|payroll|payroll_runs",
   "payrollItems|payroll|payroll_items",
   "payrollAuditLogs|payroll|payroll_audit_logs",
+  // Rapel gaji (v53).
+  "payrollRapel|payroll-rapel|payroll_rapel",
   "inventoryItems|inventory-item|inventory_barang",
   "inventoryMutations|inventory-mutation|inventory_mutasi",
   "inventoryUnits|inventory-unit|inventory_unit",
@@ -261,6 +266,11 @@ const expectedCloudOnlyTables = [
   "app_bank",
   "app_bank_rekening",
   "app_bank_format",
+  // Pelaporan PPh 21 & BPJS (v54): data pemotong pajak perusahaan, server saja.
+  "app_lapor_setting",
+  // Pengiriman email slip gaji (v55): pengaturan & riwayat kirim, server saja.
+  "app_payroll_slip_setting",
+  "payroll_slip_email",
   "app_permission",
   "app_role",
   "app_session",

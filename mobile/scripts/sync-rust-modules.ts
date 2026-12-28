@@ -63,6 +63,12 @@ const filesToSync = [
   // HRIS fase 12: pencocokan bank, tanda baris, dan render format transfer
   // wajib identik dengan Desktop dan TS.
   "transfer.rs",
+  // Rapel gaji (v53): deteksi, simpan, batal, dan integrasi payroll.
+  "rapel.rs",
+  // Pelaporan pajak & BPJS (v54): rekap PPh 21, BPJS, A1, data pemotong.
+  "lapor_pajak.rs",
+  // Kirim slip gaji otomatis ke email karyawan (v55).
+  "payroll_slip_email.rs",
   "commands.rs",
   // Tarif default payroll: satu sumber untuk SQLite lokal dan Turso cloud, di
   // kedua workspace. Perbedaan sekecil apa pun di sini membuat baris seed lokal

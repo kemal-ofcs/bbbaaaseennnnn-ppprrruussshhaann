@@ -38,6 +38,7 @@ const DEFAULT_FORM: KaryawanInput = {
   divisi: "",
   jabatan_status: "",
   no_hp: "",
+  email: "",
   lp: "L",
   id_shift: 1,
   status_aktif: "Aktif",
@@ -415,6 +416,24 @@ export function EmployeeFormModal({
                 setFormData((prev) => ({ ...prev, no_hp: e.target.value }))
               }
               placeholder="08xxxxxxxxxx"
+              className={inputClass()}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="employee-email"
+              className="mb-1 block text-slate-400 font-semibold"
+            >
+              Email (opsional):
+            </label>
+            <input
+              id="employee-email"
+              type="email"
+              value={formData.email ?? ""}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, email: e.target.value }))
+              }
+              placeholder="nama@perusahaan.co.id"
               className={inputClass()}
             />
           </div>

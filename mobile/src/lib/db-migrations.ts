@@ -90,6 +90,9 @@ const PERANGKAT_MIGRATION_VERSION = 49;
 const TOTP_LANGKAH_MIGRATION_VERSION = 50;
 const SECURITY_HARDENING_MIGRATION_VERSION = 51;
 const SYNC_SERVER_3_TIER_MIGRATION_VERSION = 52;
+const PAYROLL_RAPEL_MIGRATION_VERSION = 53;
+const LAPOR_PAJAK_MIGRATION_VERSION = 54;
+const PAYROLL_SLIP_EMAIL_MIGRATION_VERSION = 55;
 
 /**
  * v16 — aturan jam scan baru: Jam Kerja Normal = (Jam Pulang − Jam Masuk) −
@@ -921,6 +924,36 @@ export async function runDatabaseMigrations(client: Client) {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+
+  // v53: rapel gaji (tersinkron 4 lapis, tanpa UNIQUE bisnis selain PK).
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS payroll_rapel (
+      id_rapel TEXT PRIMARY KEY,
+      id_karyawan TEXT NOT NULL,
+      nama_karyawan TEXT NOT NULL,
+      id_item_asal TEXT NOT NULL,
+      id_run_asal TEXT NOT NULL,
+      period_start TEXT NOT NULL,
+      period_end TEXT NOT NULL,
+      rate_lama INTEGER NOT NULL CHECK (rate_lama >= 0),
+      rate_baru INTEGER NOT NULL CHECK (rate_baru >= 0),
+      selisih_pokok INTEGER NOT NULL,
+      selisih_lembur INTEGER NOT NULL,
+      selisih_komponen INTEGER NOT NULL,
+      jumlah INTEGER NOT NULL CHECK (jumlah > 0),
+      dibuat_oleh TEXT NOT NULL,
+      dibatalkan_oleh TEXT,
+      dibatalkan_pada TEXT,
+      alasan_batal TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_payroll_rapel_karyawan ON payroll_rapel(id_karyawan);",
+  );
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_payroll_rapel_item ON payroll_rapel(id_item_asal);",
+  );
 
   // Default Overtime Tiers (PP 35/2021)
   await client.execute(`
@@ -3024,6 +3057,73 @@ export async function runDatabaseMigrations(client: Client) {
     sql: `INSERT OR IGNORE INTO schema_migration (version, name, applied_at)
           VALUES (?, 'sync-server-3-tier', ?);`,
     args: [SYNC_SERVER_3_TIER_MIGRATION_VERSION, now],
+  });
+  await client.execute({
+    sql: `INSERT OR IGNORE INTO schema_migration (version, name, applied_at)
+          VALUES (?, 'payroll-rapel', ?);`,
+    args: [PAYROLL_RAPEL_MIGRATION_VERSION, now],
+  });
+
+  // v54: pengaturan data pemotong pajak & BPJS (khusus cloud, tidak ikut snapshot).
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS app_lapor_setting (
+      kunci TEXT PRIMARY KEY,
+      nilai TEXT NOT NULL,
+      diubah_oleh TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+  await client.execute({
+    sql: `INSERT OR IGNORE INTO schema_migration (version, name, applied_at)
+          VALUES (?, 'lapor-pajak', ?);`,
+    args: [LAPOR_PAJAK_MIGRATION_VERSION, now],
+  });
+
+  // v55: kirim slip gaji otomatis ke email karyawan (khusus cloud + master_data.email).
+  if (!(await hasColumn(client, "master_data", "email"))) {
+    await client.execute("ALTER TABLE master_data ADD COLUMN email TEXT;");
+  }
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS app_payroll_slip_setting (
+      kunci TEXT PRIMARY KEY,
+      nilai TEXT NOT NULL,
+      diubah_oleh TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS payroll_slip_email (
+      id_kirim TEXT PRIMARY KEY,
+      payroll_run_id TEXT NOT NULL REFERENCES payroll_runs(id) ON DELETE CASCADE,
+      payroll_item_id TEXT NOT NULL,
+      id_karyawan TEXT NOT NULL,
+      nama_karyawan TEXT NOT NULL,
+      email_tujuan TEXT NOT NULL DEFAULT '',
+      jenis TEXT NOT NULL CHECK (jenis IN ('Otomatis', 'Manual')),
+      status TEXT NOT NULL DEFAULT 'Menunggu' CHECK (status IN ('Menunggu', 'Terkirim', 'Gagal', 'Tanpa Email', 'Dibatalkan')),
+      attempt_count INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      klaim_oleh TEXT,
+      klaim_sampai TEXT,
+      dipicu_oleh TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      sent_at TEXT
+    );
+  `);
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_payroll_slip_email_run ON payroll_slip_email(payroll_run_id, created_at DESC);",
+  );
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_payroll_slip_email_status ON payroll_slip_email(status, created_at ASC);",
+  );
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_payroll_slip_email_item ON payroll_slip_email(payroll_item_id, created_at DESC);",
+  );
+  await client.execute({
+    sql: `INSERT OR IGNORE INTO schema_migration (version, name, applied_at)
+          VALUES (?, 'payroll-slip-email', ?);`,
+    args: [PAYROLL_SLIP_EMAIL_MIGRATION_VERSION, now],
   });
 
   await client.execute(

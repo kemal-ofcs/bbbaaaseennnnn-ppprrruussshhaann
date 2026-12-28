@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useAuth } from "@/lib/context/AuthContext";
 import { AutoAlfaRunner } from "./AutoAlfaRunner";
 import { AutoFotoCleanupRunner } from "./AutoFotoCleanupRunner";
+import { AutoSlipEmailRunner } from "./AutoSlipEmailRunner";
 import { AutoSyncRunner } from "./AutoSyncRunner";
 import { AutoTelegramRunner } from "./AutoTelegramRunner";
 import { AutoTutupBukuRunner } from "./AutoTutupBukuRunner";
@@ -52,6 +53,7 @@ export function AppShell({
       <AuroraBackground />
       <AutoAlfaRunner />
       <AutoSyncRunner />
+      <AutoSlipEmailRunner />
       <AutoTelegramRunner />
       <AutoTutupBukuRunner />
       <AutoFotoCleanupRunner />

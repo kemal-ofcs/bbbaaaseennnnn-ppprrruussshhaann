@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { PayrollNavTabs } from "@/components/payroll/PayrollNavTabs";
 import { VirtualPayrollTable } from "@/components/payroll/VirtualPayrollTable";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
 import { Icon } from "@/components/ui/Icon";
@@ -192,6 +193,8 @@ export default function PayrollDashboardPage() {
             ) : undefined
           }
         />
+
+        <PayrollNavTabs active="rekap" />
 
         <QuickActionGrid
           kolom={2}

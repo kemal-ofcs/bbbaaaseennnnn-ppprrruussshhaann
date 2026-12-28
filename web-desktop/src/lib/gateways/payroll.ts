@@ -6,6 +6,13 @@ import { requestSyncNow, syncNow } from "@/lib/gateways/sync-status";
 import { drainTelegramGateway } from "@/lib/gateways/telegram";
 import { isDesktopRuntime, isMobileRuntime } from "@/lib/runtime/app-runtime";
 import { invokeDesktop } from "@/lib/runtime/desktop-commands";
+import type {
+  DataPemotong,
+  HasilLaporan,
+  RekapA1,
+  RekapBpjs,
+  RekapPph,
+} from "@/lib/validations/lapor-pajak";
 
 function kickDesktopSync() {
   requestSyncNow();
@@ -162,6 +169,8 @@ export interface PayrollRecapRow {
   lembur_dipotong_menit?: number;
   /** Reimbursement mode `gaji` (HRIS v39), sudah termasuk gaji bersih. */
   est_reimburse?: number;
+  /** Rapel gaji menunggu (v53): masuk tunjangan & bruto, di luar dasar BPJS. */
+  est_rapel?: number;
   est_kasbon?: number;
   est_workday_overtime_salary?: number;
   est_holiday_salary?: number;
@@ -943,4 +952,80 @@ export async function getPayrollSlipDetail(
     }
   }
   throw new Error("Slip gaji tidak ditemukan.");
+}
+
+// ---------------------------------------------------------------------------
+// Pelaporan PPh 21, BPJS & A1 (v54)
+// ---------------------------------------------------------------------------
+
+export async function muatDataPemotong(): Promise<DataPemotong> {
+  if (isDesktopRuntime()) {
+    return invokeDesktop<DataPemotong>("desktop_lapor_pajak_setting");
+  }
+  return requestWebApi<DataPemotong>(
+    "/api/payroll/reports/setting/query",
+    "POST",
+    {},
+  );
+}
+
+export async function simpanDataPemotong(
+  draft: DataPemotong,
+): Promise<{ pemotong: DataPemotong }> {
+  if (isDesktopRuntime()) {
+    return invokeDesktop<{ pemotong: DataPemotong }>(
+      "desktop_lapor_pajak_setting_save",
+      { draft },
+    );
+  }
+  return requestWebApi<{ pemotong: DataPemotong }>(
+    "/api/payroll/reports/setting/save",
+    "POST",
+    draft,
+  );
+}
+
+export async function muatLaporanPph(
+  masa: string,
+): Promise<HasilLaporan<RekapPph>> {
+  if (isDesktopRuntime()) {
+    return invokeDesktop<HasilLaporan<RekapPph>>("desktop_lapor_pajak_pph", {
+      draft: { masa },
+    });
+  }
+  return requestWebApi<HasilLaporan<RekapPph>>(
+    "/api/payroll/reports/pph/query",
+    "POST",
+    { masa },
+  );
+}
+
+export async function muatLaporanBpjs(
+  masa: string,
+): Promise<HasilLaporan<RekapBpjs>> {
+  if (isDesktopRuntime()) {
+    return invokeDesktop<HasilLaporan<RekapBpjs>>("desktop_lapor_pajak_bpjs", {
+      draft: { masa },
+    });
+  }
+  return requestWebApi<HasilLaporan<RekapBpjs>>(
+    "/api/payroll/reports/bpjs/query",
+    "POST",
+    { masa },
+  );
+}
+
+export async function muatLaporanA1(
+  tahun: string,
+): Promise<HasilLaporan<RekapA1>> {
+  if (isDesktopRuntime()) {
+    return invokeDesktop<HasilLaporan<RekapA1>>("desktop_lapor_pajak_a1", {
+      draft: { tahun },
+    });
+  }
+  return requestWebApi<HasilLaporan<RekapA1>>(
+    "/api/payroll/reports/a1/query",
+    "POST",
+    { tahun },
+  );
 }

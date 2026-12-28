@@ -141,12 +141,12 @@ export function MailSettingsCard() {
           </span>
           <div>
             <h2 className="text-base font-black text-white">
-              Email Sistem (Lupa Password)
+              Email Sistem (Lupa Password &amp; Slip Gaji)
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">
-              Link pemulihan password dikirim lewat HTTP API penyedia email.
-              Selama konfigurasi ini nonaktif, operator yang lupa password tidak
-              dapat memulihkan akunnya sendiri.
+              Dipakai oleh fitur Lupa Password dan pengiriman email slip gaji
+              karyawan lewat HTTP API penyedia email. Selama konfigurasi ini
+              nonaktif, keduanya tidak dapat mengirim email.
             </p>
           </div>
         </div>

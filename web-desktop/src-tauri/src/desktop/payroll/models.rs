@@ -389,6 +389,9 @@ pub struct PayrollRecapRow {
     /// setelah kasbon; tidak ikut bruto, PPh 21, dan BPJS.
     #[serde(default)]
     pub est_reimburse: i64,
+    /// Rapel gaji menunggu (v53): masuk tunjangan & bruto, di luar dasar BPJS.
+    #[serde(default)]
+    pub est_rapel: i64,
     /// Konteks masa pajak (fase 13), dibaca `KOLOM_PAJAK_SQL`. Pembekuan
     /// menghitung ulang dari angka yang sama.
     #[serde(default)]

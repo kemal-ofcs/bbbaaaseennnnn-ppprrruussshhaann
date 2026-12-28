@@ -17,6 +17,7 @@ import {
   PayrollConfigHeader,
   todayLocal,
 } from "@/components/payroll/ConfigShared";
+import { PayrollNavTabs } from "@/components/payroll/PayrollNavTabs";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
 import { Icon } from "@/components/ui/Icon";
 import { konfirmasiData } from "@/components/ui/KonfirmasiData";
@@ -716,6 +717,7 @@ export default function MobilePayrollConfigPage() {
   return (
     <MobileAppShell>
       <div className="flex flex-col gap-4 text-slate-100">
+        <PayrollNavTabs active="config" modeMobile />
         <PayrollConfigHeader
           title="Konfigurasi Penggajian"
           subtitle="Rate gaji per jam, komponen, dan aturan tarif"

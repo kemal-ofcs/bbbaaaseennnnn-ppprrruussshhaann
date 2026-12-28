@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { PayrollNavTabs } from "@/components/payroll/PayrollNavTabs";
 import { RunStatusBadge } from "@/components/payroll/RunStatusBadge";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
 import { Icon } from "@/components/ui/Icon";
@@ -88,6 +89,8 @@ export default function PayrollRunsListPage() {
             </div>
           }
         />
+
+        <PayrollNavTabs active="runs" />
 
         {feedback ? (
           <FeedbackBanner

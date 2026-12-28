@@ -43,6 +43,21 @@ fn token_from_event(event_id: &str) -> String {
     hex::encode_upper(hasher.finalize())[..10].to_owned()
 }
 
+fn email_karyawan_opsional(draft: &Value) -> Result<String, CommandError> {
+    let raw = text(draft, "email");
+    if raw.is_empty() {
+        return Ok(String::new());
+    }
+    let clean = super::turso::normalize_operator_email(raw);
+    if !super::turso::is_valid_operator_email(&clean) {
+        return Err(CommandError::new(
+            "VALIDATION_ERROR",
+            "Format email karyawan tidak valid.",
+        ));
+    }
+    Ok(clean)
+}
+
 pub fn list_employees(state: &DesktopState, filter: &Value) -> Result<Value, CommandError> {
     let connection = storage::database(&state.data_dir)?;
     let mut statement = connection
@@ -58,7 +73,8 @@ pub fn list_employees(state: &DesktopState, filter: &Value) -> Result<Value, Com
         m.id_cabang, m.id_divisi, m.id_jabatan, m.id_atasan,
         EXISTS (SELECT 1 FROM hr_kontrak k WHERE k.id_karyawan = m.id_unik AND k.jenis <> 'Pembatalan'),
         m.id_keluar,
-        m.created_at
+        m.created_at,
+        m.email
       FROM master_data m
       LEFT JOIN tbl_shift s ON m.id_shift = s.id_shift
       LEFT JOIN id_card c ON m.id_unik = c.id_unik
@@ -114,6 +130,7 @@ pub fn list_employees(state: &DesktopState, filter: &Value) -> Result<Value, Com
                 // Keluar berlaku (v40): hanya aktif lagi lewat pembatalan di HRIS.
                 "id_keluar": row.get::<_, Option<String>>(27)?,
                 "created_at": row.get::<_, Option<String>>(28)?,
+                "email": row.get::<_, Option<String>>(29)?,
             }))
         })
         .map_err(|_| CommandError::internal())?;
@@ -236,6 +253,7 @@ pub fn create_employee_tx(transaction: &Transaction<'_>, client_id: &str, draft:
     let raw_daftar = text(draft, "tanggal_daftar");
     let raw_mulai = text(draft, "tanggal_mulai_aktif");
     let raw_selesai = text(draft, "tanggal_selesai_aktif");
+    let email = email_karyawan_opsional(draft)?;
     periksa_urutan_tanggal_karyawan(raw_daftar, raw_mulai, raw_selesai)?;
     let today = if raw_daftar.is_empty() {
         let now_date: String = transaction
@@ -275,6 +293,7 @@ pub fn create_employee_tx(transaction: &Transaction<'_>, client_id: &str, draft:
     payload.insert("qr_code".into(), Value::String(qr_code.clone()));
     payload.insert("status_qr".into(), Value::String("Generated".into()));
     payload.insert("created_at".into(), Value::String(created_at_iso.clone()));
+    payload.insert("email".into(), Value::String(email.clone()));
     let mut payload = Value::Object(payload);
     hris::isi_payload_org(&mut payload, draft, &org);
 
@@ -282,11 +301,11 @@ pub fn create_employee_tx(transaction: &Transaction<'_>, client_id: &str, draft:
         .execute(
             r#"
       INSERT INTO master_data (
-        id_unik, kode_karyawan, nama, divisi, jabatan_status, no_hp, lp,
+        id_unik, kode_karyawan, nama, divisi, jabatan_status, no_hp, email, lp,
         id_shift, status_aktif, tanggal_daftar, catatan, token_absensi, qr_code,
         status_qr, jenis_personil, tanggal_mulai_aktif, tanggal_selesai_aktif,
         status_backup, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Generated', ?, ?, ?, 'NORMAL', ?);
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Generated', ?, ?, ?, 'NORMAL', ?);
       "#,
             params![
                 id,
@@ -295,6 +314,7 @@ pub fn create_employee_tx(transaction: &Transaction<'_>, client_id: &str, draft:
                 division,
                 jabatan,
                 text(draft, "no_hp"),
+                email,
                 text(draft, "lp"),
                 shift_id,
                 if text(draft, "status_aktif") == "Nonaktif" {
@@ -440,6 +460,14 @@ pub fn import_employees(state: &DesktopState, drafts: &[Value]) -> Result<Value,
             galat.push(format!("{code}: {}", error.message));
             continue;
         }
+        let email = match email_karyawan_opsional(draft) {
+            Ok(val) => val,
+            Err(error) => {
+                dilewati += 1;
+                galat.push(format!("{code}: {}", error.message));
+                continue;
+            }
+        };
         let created_at_iso: String = transaction
             .query_row("SELECT datetime('now');", [], |row| row.get(0))
             .map_err(|_| CommandError::internal())?;
@@ -450,17 +478,18 @@ pub fn import_employees(state: &DesktopState, drafts: &[Value]) -> Result<Value,
         payload.insert("token_absensi".into(), Value::String(token.clone()));
         payload.insert("qr_code".into(), Value::String(qr_code.clone()));
         payload.insert("created_at".into(), Value::String(created_at_iso.clone()));
+        payload.insert("email".into(), Value::String(email.clone()));
         let mut payload = Value::Object(payload);
         hris::isi_payload_org(&mut payload, draft, &org);
 
         let insert_res = transaction.execute(
             r#"
             INSERT INTO master_data (
-                id_unik, kode_karyawan, nama, divisi, jabatan_status, no_hp, lp,
+                id_unik, kode_karyawan, nama, divisi, jabatan_status, no_hp, email, lp,
                 id_shift, status_aktif, tanggal_daftar, catatan, token_absensi, qr_code,
                 status_qr, jenis_personil, tanggal_mulai_aktif, tanggal_selesai_aktif,
                 status_backup, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Generated', ?, ?, ?, 'NORMAL', ?);
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Generated', ?, ?, ?, 'NORMAL', ?);
             "#,
             params![
                 id,
@@ -475,6 +504,7 @@ pub fn import_employees(state: &DesktopState, drafts: &[Value]) -> Result<Value,
                     }
                 ),
                 text(draft, "no_hp"),
+                email,
                 if text(draft, "lp").to_uppercase() == "P" {
                     "P"
                 } else {
@@ -605,6 +635,11 @@ pub fn update_employee(
         tanggal_mulai_aktif,
         tanggal_selesai_aktif,
     )?;
+    let email_update: Option<String> = if draft.get("email").is_some() {
+        Some(email_karyawan_opsional(draft)?)
+    } else {
+        None
+    };
 
     transaction
         .execute(
@@ -615,6 +650,7 @@ pub fn update_employee(
         divisi = COALESCE(NULLIF(?, ''), divisi),
         jabatan_status = COALESCE(NULLIF(?, ''), jabatan_status),
         no_hp = ?,
+        email = CASE WHEN ? IS NOT NULL THEN ? ELSE email END,
         lp = COALESCE(NULLIF(?, ''), lp),
         id_shift = CASE WHEN ? > 0 THEN ? ELSE id_shift END,
         status_aktif = COALESCE(NULLIF(?, ''), status_aktif),
@@ -633,6 +669,8 @@ pub fn update_employee(
                 org.divisi,
                 org.jabatan_status.as_deref().unwrap_or(""),
                 text(draft, "no_hp"),
+                email_update.as_deref(),
+                email_update.as_deref(),
                 text(draft, "lp"),
                 integer(draft, "id_shift", 0),
                 integer(draft, "id_shift", 0),
@@ -697,7 +735,7 @@ pub fn update_employee(
         SELECT kode_karyawan, nama, divisi, jabatan_status, no_hp, lp,
                id_shift, status_aktif, tanggal_daftar, catatan, token_absensi,
                qr_code, status_qr, jenis_personil, tanggal_mulai_aktif,
-               tanggal_selesai_aktif, status_backup
+               tanggal_selesai_aktif, status_backup, email
         FROM master_data WHERE id_unik = ? LIMIT 1;
         "#,
         params![id],
@@ -721,6 +759,7 @@ pub fn update_employee(
                 "tanggal_mulai_aktif": row.get::<_, Option<String>>(14)?,
                 "tanggal_selesai_aktif": row.get::<_, Option<String>>(15)?,
                 "status_backup": row.get::<_, Option<String>>(16)?,
+                "email": row.get::<_, Option<String>>(17)?,
             }))
         },
     ) {

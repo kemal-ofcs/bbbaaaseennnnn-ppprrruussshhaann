@@ -1,7 +1,9 @@
 import type { KaryawanInput } from "@/lib/gateways/employee";
+import { isValidOperatorEmail } from "@/lib/operators/contact";
 
 interface EmployeeDraft {
   divisi: string;
+  email?: string;
   id_shift: number;
   id_unik: string;
   kode_karyawan: string;
@@ -122,6 +124,7 @@ export function draftKaryawanDariBaris(
     divisi: String(row.divisi || "Operational"),
     jabatan_status: String(row.jabatan_status || "Staff"),
     no_hp: String(row.no_hp || ""),
+    email: String(row.email || ""),
     lp: (row.lp as "L" | "P") || "L",
     id_shift: Number(row.id_shift || 1),
     status_aktif: (row.status_aktif as "Aktif" | "Nonaktif") || "Aktif",
@@ -152,6 +155,10 @@ export function validateEmployeeDraft(data: EmployeeDraft) {
   if (!data.divisi.trim()) errors.divisi = "Divisi wajib diisi.";
   if (!Number.isInteger(data.id_shift) || data.id_shift < 1) {
     errors.id_shift = "Pilih shift kerja yang valid.";
+  }
+  const emailTrimmed = (data.email ?? "").trim();
+  if (emailTrimmed && !isValidOperatorEmail(emailTrimmed)) {
+    errors.email = "Format email karyawan tidak valid.";
   }
 
   Object.assign(errors, validateEmployeeDates(data));

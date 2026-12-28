@@ -20,7 +20,7 @@ use super::{
 /// `CURRENT_SCHEMA_VERSION` di `web-desktop/src/lib/db-schema.ts` setiap kali
 /// migrasi baru ditambahkan, karena keduanya membaca tabel `schema_migration`
 /// yang sama di Turso.
-pub const CLIENT_SCHEMA_VERSION: i64 = 52;
+pub const CLIENT_SCHEMA_VERSION: i64 = 55;
 
 /// Hanya `cloud > client` yang berbahaya; `cloud <= client` adalah kondisi normal.
 fn is_client_schema_outdated(cloud_version: i64) -> bool {
@@ -90,6 +90,7 @@ const SNAPSHOT_TABLES: &[SnapshotTable] = &[
             "divisi",
             "jabatan_status",
             "no_hp",
+            "email",
             "lp",
             "id_shift",
             "status_aktif",
@@ -545,6 +546,34 @@ const SNAPSHOT_TABLES: &[SnapshotTable] = &[
         ],
         conflict_column: "id",
         entity_column: "id",
+        delete_missing: false,
+    },
+    SnapshotTable {
+        payload_key: "payrollRapel",
+        domain: "payroll-rapel",
+        table: "payroll_rapel",
+        columns: &[
+            "id_rapel",
+            "id_karyawan",
+            "nama_karyawan",
+            "id_item_asal",
+            "id_run_asal",
+            "period_start",
+            "period_end",
+            "rate_lama",
+            "rate_baru",
+            "selisih_pokok",
+            "selisih_lembur",
+            "selisih_komponen",
+            "jumlah",
+            "dibuat_oleh",
+            "dibatalkan_oleh",
+            "dibatalkan_pada",
+            "alasan_batal",
+            "created_at",
+        ],
+        conflict_column: "id_rapel",
+        entity_column: "id_rapel",
         delete_missing: false,
     },
     // ── v19: Vektor wajah terdaftar (verifikasi 1:1 saat scan) ──
@@ -1671,6 +1700,8 @@ pub const CANONICAL_SYNC_ROUTES: &[(&str, &str)] = &[
     ("payroll", "salary-config"),
     ("payroll", "tax-rule"),
     ("payroll", "transition-status"),
+    ("payroll-rapel", "cancel"),
+    ("payroll-rapel", "save"),
     ("personnel-photo", "delete"),
     ("personnel-photo", "save"),
     ("setting", "update"),
@@ -1800,6 +1831,7 @@ const FINANCE_SNAPSHOT_TABLES: &[&str] = &[
     "keu_akun",
 ];
 const PAYROLL_SNAPSHOT_TABLES: &[&str] = &[
+    "payroll_rapel",
     "payroll_audit_logs",
     "payroll_items",
     "payroll_runs",
@@ -1829,7 +1861,7 @@ const HR_SNAPSHOT_TABLES: &[&str] = &[
     "hr_cabang",
 ];
 
-/// Pemetaan lengkap seluruh 68 tabel `SNAPSHOT_TABLES` ke kelompok izinnya.
+/// Pemetaan lengkap seluruh 69 tabel `SNAPSHOT_TABLES` ke kelompok izinnya.
 pub const SNAPSHOT_TABLE_SCOPE: &[(&str, SnapshotScope)] = &[
     // Inti Perusahaan (4)
     ("company_profile", SnapshotScope::Core),
@@ -1890,6 +1922,7 @@ pub const SNAPSHOT_TABLE_SCOPE: &[(&str, SnapshotScope)] = &[
     ("payroll_runs", SnapshotScope::Payroll),
     ("payroll_items", SnapshotScope::Payroll),
     ("payroll_audit_logs", SnapshotScope::Payroll),
+    ("payroll_rapel", SnapshotScope::Payroll),
     // HRIS / Kepegawaian (17)
     ("hr_cabang", SnapshotScope::Hr),
     ("hr_divisi", SnapshotScope::Hr),
@@ -1961,7 +1994,7 @@ const FINANCE_OUTBOX_DOMAINS: &[&str] = &[
     "loan-mutation",
     "loan-deferral",
 ];
-const PAYROLL_OUTBOX_DOMAINS: &[&str] = &["payroll"];
+const PAYROLL_OUTBOX_DOMAINS: &[&str] = &["payroll", "payroll-rapel"];
 const HR_OUTBOX_DOMAINS: &[&str] = &[
     "hr-branch",
     "hr-division",
@@ -2625,6 +2658,7 @@ pub fn enqueue_employee_snapshot(
           'id_unik', id_unik, 'kode_karyawan', COALESCE(kode_karyawan, ''),
           'nama', COALESCE(nama, ''), 'divisi', COALESCE(divisi, ''),
           'jabatan_status', COALESCE(jabatan_status, ''), 'no_hp', COALESCE(no_hp, ''),
+          'email', COALESCE(email, ''),
           'lp', COALESCE(lp, ''), 'id_shift', id_shift,
           'status_aktif', COALESCE(status_aktif, ''),
           'tanggal_daftar', COALESCE(tanggal_daftar, ''), 'catatan', COALESCE(catatan, ''),
@@ -5857,7 +5891,7 @@ mod tests {
                 def.table
             );
         }
-        assert_eq!(SNAPSHOT_TABLE_SCOPE.len(), 68);
+        assert_eq!(SNAPSHOT_TABLE_SCOPE.len(), 69);
         assert_eq!(SNAPSHOT_TABLE_SCOPE.len(), SNAPSHOT_TABLES.len());
     }
 
@@ -5978,7 +6012,7 @@ mod tests {
         // Masih ada pending outbox -> grup finance tidak boleh dibersihkan
         // (grup lain di luar cakupan Scanner tetap boleh dibersihkan).
         let blocked = purge_disallowed_local_tables(&conn, &scanner).expect("purge blocked");
-        assert_eq!(blocked, 43);
+        assert_eq!(blocked, 44);
         let count_blocked: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM keu_akun WHERE id_akun = 'akun-uji-1';",

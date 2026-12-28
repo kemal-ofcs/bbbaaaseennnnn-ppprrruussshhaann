@@ -60,6 +60,9 @@ pub mod turso;
 
 pub mod portability;
 pub mod payroll;
+pub mod rapel;
+pub mod lapor_pajak;
+pub mod payroll_slip_email;
 // Administrasi payroll: SALINAN modul Desktop oleh scripts/sync-rust-modules.ts.
 pub mod payroll_admin;
 pub mod share;

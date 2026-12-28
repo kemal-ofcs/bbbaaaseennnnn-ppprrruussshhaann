@@ -41,4 +41,7 @@ pub mod turso;
 
 pub mod portability;
 pub mod payroll;
+pub mod rapel;
+pub mod lapor_pajak;
+pub mod payroll_slip_email;
 pub use config::DesktopState;

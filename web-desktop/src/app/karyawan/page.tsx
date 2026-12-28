@@ -131,6 +131,7 @@ export default function KaryawanPage() {
     divisi: "",
     jabatan_status: "",
     no_hp: "",
+    email: "",
     lp: "L",
     id_shift: 1,
     status_aktif: "Aktif",
@@ -386,6 +387,7 @@ export default function KaryawanPage() {
       divisi: "",
       jabatan_status: "",
       no_hp: "",
+      email: "",
       lp: "L",
       id_shift: Number(shiftList[0]?.id_shift || 1),
       status_aktif: "Aktif",
@@ -1314,6 +1316,14 @@ export default function KaryawanPage() {
               </div>
               <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-800/80">
                 <span className="text-[10px] text-slate-500 block uppercase">
+                  Email Slip Gaji
+                </span>
+                <span className="text-white font-bold break-all">
+                  {String(detailKaryawan.email || "-")}
+                </span>
+              </div>
+              <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-800/80">
+                <span className="text-[10px] text-slate-500 block uppercase">
                   Jenis Kelamin
                 </span>
                 <span className="text-white font-bold">
@@ -1703,6 +1713,34 @@ export default function KaryawanPage() {
                   placeholder="08xxxxxxxxxx"
                   className="min-h-10 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 text-white outline-none focus:border-sky-500"
                 />
+              </div>
+              <div>
+                <label
+                  htmlFor="employee-email"
+                  className="mb-1 block text-slate-400 font-semibold"
+                >
+                  Email (opsional):
+                </label>
+                <input
+                  id="employee-email"
+                  type="email"
+                  value={formData.email || ""}
+                  onChange={(event) => {
+                    setFormData({ ...formData, email: event.target.value });
+                    setFormErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.email;
+                      return next;
+                    });
+                  }}
+                  placeholder="nama@perusahaan.co.id"
+                  className="min-h-10 w-full rounded-xl border border-slate-800 bg-slate-950 px-3 text-white outline-none focus:border-sky-500"
+                />
+                {formErrors.email ? (
+                  <p className="mt-1 text-[11px] text-rose-400">
+                    {formErrors.email}
+                  </p>
+                ) : null}
               </div>
               <div>
                 <label

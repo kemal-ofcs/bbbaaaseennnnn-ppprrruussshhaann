@@ -120,6 +120,7 @@ export function EmployeeDetailModal({
   const divisi = String(emp.divisi ?? "-");
   const jabatan = String(emp.jabatan_status ?? "-");
   const noHp = String(emp.no_hp ?? "");
+  const email = String(emp.email ?? "").trim();
   const lp = String(emp.lp ?? "-");
   const namaShift = String(emp.nama_shift ?? "-");
   const statusAktif = String(emp.status_aktif ?? "Aktif");
@@ -507,6 +508,15 @@ export function EmployeeDetailModal({
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
                 Kontak &amp; Catatan
               </p>
+            </div>
+            {/* Email Karyawan */}
+            <div className="flex items-center justify-between gap-2 py-2 border-b border-white/[0.06]">
+              <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                Email
+              </span>
+              <span className="text-[12px] font-semibold text-slate-200 truncate max-w-[200px]">
+                {email || "-"}
+              </span>
             </div>
             {/* No. HP dengan aksi cepat WhatsApp & Telepon */}
             <div className="flex items-center justify-between gap-2 py-2 border-b border-white/[0.06]">

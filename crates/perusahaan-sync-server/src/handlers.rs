@@ -1862,6 +1862,321 @@ pub async fn cloud_action(
             }
         }
 
+        "lapor-pajak/setting" => {
+            if ctx.root_terdeteksi {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "ROOT_RESTRICTED",
+                    "Perangkat terdeteksi root: akses sensitif diblokir.",
+                );
+            }
+            let boleh_lapor = perusahaan_core::lapor_pajak::IZIN_LAPOR
+                .iter()
+                .all(|izin| ctx.operator.permissions.iter().any(|p| p == izin));
+            if !ctx.operator.is_superadmin && !boleh_lapor {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "FORBIDDEN",
+                    "Akses data pemotong pajak tidak diizinkan.",
+                );
+            }
+            match perusahaan_core::lapor_pajak::data_pemotong(&state.turso).await {
+                Ok(v) => (StatusCode::OK, Json(json!({ "ok": true, "data": v }))).into_response(),
+                Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, e.code, e.message),
+            }
+        }
+
+        "lapor-pajak/setting-save" => {
+            if ctx.root_terdeteksi {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "ROOT_RESTRICTED",
+                    "Perangkat terdeteksi root: akses sensitif diblokir.",
+                );
+            }
+            if !ctx.operator.is_superadmin {
+                return json_error(StatusCode::FORBIDDEN, "FORBIDDEN", "Hanya Superadmin.");
+            }
+            if let Err(r) = enforce_read_only(&ctx, &["payroll.config.manage"]) {
+                return r;
+            }
+            match perusahaan_core::lapor_pajak::simpan_pemotong(
+                &state.turso,
+                &ctx.operator.username,
+                &payload,
+            )
+            .await
+            {
+                Ok(v) => (StatusCode::OK, Json(json!({ "ok": true, "data": v }))).into_response(),
+                Err(e) => json_error(StatusCode::BAD_REQUEST, e.code, e.message),
+            }
+        }
+
+        "lapor-pajak/pph" | "lapor-pajak/bpjs" | "lapor-pajak/a1" => {
+            if ctx.root_terdeteksi {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "ROOT_RESTRICTED",
+                    "Perangkat terdeteksi root: akses sensitif diblokir.",
+                );
+            }
+            if !ctx.operator.is_superadmin
+                && !perusahaan_core::lapor_pajak::IZIN_LAPOR
+                    .iter()
+                    .all(|izin| ctx.operator.permissions.iter().any(|p| p == izin))
+            {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "FORBIDDEN",
+                    "Pelaporan pajak & BPJS membutuhkan izin payroll.export dan hr.finance.view.",
+                );
+            }
+            let res = match action.as_str() {
+                "lapor-pajak/pph" => {
+                    perusahaan_core::lapor_pajak::laporan_pph(&state.turso, &payload).await
+                }
+                "lapor-pajak/bpjs" => {
+                    perusahaan_core::lapor_pajak::laporan_bpjs(&state.turso, &payload).await
+                }
+                _ => perusahaan_core::lapor_pajak::laporan_a1(&state.turso, &payload).await,
+            };
+            match res {
+                Ok(v) => (StatusCode::OK, Json(json!({ "ok": true, "data": v }))).into_response(),
+                Err(e) => json_error(StatusCode::BAD_REQUEST, e.code, e.message),
+            }
+        }
+
+        "payroll-slip-email/settings" => {
+            if ctx.root_terdeteksi {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "ROOT_RESTRICTED",
+                    "Perangkat terdeteksi root: akses sensitif diblokir.",
+                );
+            }
+            if !ctx.operator.is_superadmin
+                || !ctx
+                    .operator
+                    .permissions
+                    .iter()
+                    .any(|p| p == perusahaan_core::payroll_slip_email::IZIN_SLIP_EMAIL_PENGATURAN)
+            {
+                return json_error(StatusCode::FORBIDDEN, "FORBIDDEN", "Hanya Superadmin.");
+            }
+            match perusahaan_core::payroll_slip_email::get_settings(&state.turso).await {
+                Ok(v) => (StatusCode::OK, Json(json!({ "ok": true, "data": v }))).into_response(),
+                Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, e.code, e.message),
+            }
+        }
+
+        "payroll-slip-email/settings-save" => {
+            if ctx.root_terdeteksi {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "ROOT_RESTRICTED",
+                    "Perangkat terdeteksi root: akses sensitif diblokir.",
+                );
+            }
+            if !ctx.operator.is_superadmin
+                || !ctx
+                    .operator
+                    .permissions
+                    .iter()
+                    .any(|p| p == perusahaan_core::payroll_slip_email::IZIN_SLIP_EMAIL_PENGATURAN)
+            {
+                return json_error(StatusCode::FORBIDDEN, "FORBIDDEN", "Hanya Superadmin.");
+            }
+            if let Err(r) = enforce_read_only(
+                &ctx,
+                &[perusahaan_core::payroll_slip_email::IZIN_SLIP_EMAIL_PENGATURAN],
+            ) {
+                return r;
+            }
+            match perusahaan_core::payroll_slip_email::save_settings(
+                &state.turso,
+                &payload,
+                &ctx.operator.username,
+            )
+            .await
+            {
+                Ok(v) => (StatusCode::OK, Json(json!({ "ok": true, "data": v }))).into_response(),
+                Err(e) => json_error(StatusCode::BAD_REQUEST, e.code, e.message),
+            }
+        }
+
+        "payroll-slip-email/status" => {
+            if ctx.root_terdeteksi {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "ROOT_RESTRICTED",
+                    "Perangkat terdeteksi root: akses sensitif diblokir.",
+                );
+            }
+            if !ctx.operator.is_superadmin
+                && !ctx
+                    .operator
+                    .permissions
+                    .iter()
+                    .any(|p| p == perusahaan_core::payroll_slip_email::IZIN_SLIP_EMAIL_LIHAT)
+            {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "FORBIDDEN",
+                    "Akses status email slip gaji tidak diizinkan.",
+                );
+            }
+            let run_id = payload
+                .get("runId")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            match perusahaan_core::payroll_slip_email::get_run_status(&state.turso, run_id).await {
+                Ok(v) => (StatusCode::OK, Json(json!({ "ok": true, "data": v }))).into_response(),
+                Err(e) if e.code == "NOT_FOUND" => {
+                    json_error(StatusCode::NOT_FOUND, e.code, e.message)
+                }
+                Err(e) => json_error(StatusCode::BAD_REQUEST, e.code, e.message),
+            }
+        }
+
+        "payroll-slip-email/enqueue" => {
+            if ctx.root_terdeteksi {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "ROOT_RESTRICTED",
+                    "Perangkat terdeteksi root: akses sensitif diblokir.",
+                );
+            }
+            if !ctx.operator.is_superadmin
+                && !ctx
+                    .operator
+                    .permissions
+                    .iter()
+                    .any(|p| p == perusahaan_core::payroll_slip_email::IZIN_SLIP_EMAIL_KIRIM)
+            {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "FORBIDDEN",
+                    "Izin kirim email slip gaji diperlukan.",
+                );
+            }
+            if let Err(r) = enforce_read_only(
+                &ctx,
+                &[perusahaan_core::payroll_slip_email::IZIN_SLIP_EMAIL_KIRIM],
+            ) {
+                return r;
+            }
+            let run_id = payload
+                .get("runId")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let payroll_item_id = payload.get("payrollItemId").and_then(Value::as_str);
+            let hanya_belum_terkirim = payload
+                .get("hanyaBelumTerkirim")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            match perusahaan_core::payroll_slip_email::enqueue_manual(
+                &state.turso,
+                run_id,
+                payroll_item_id,
+                hanya_belum_terkirim,
+                &ctx.operator.username,
+            )
+            .await
+            {
+                Ok(v) => (StatusCode::OK, Json(json!({ "ok": true, "data": v }))).into_response(),
+                Err(e) if e.code == "NOT_FOUND" => {
+                    json_error(StatusCode::NOT_FOUND, e.code, e.message)
+                }
+                Err(e) => json_error(StatusCode::BAD_REQUEST, e.code, e.message),
+            }
+        }
+
+        "payroll-slip-email/cancel" => {
+            if ctx.root_terdeteksi {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "ROOT_RESTRICTED",
+                    "Perangkat terdeteksi root: akses sensitif diblokir.",
+                );
+            }
+            if !ctx.operator.is_superadmin
+                && !ctx
+                    .operator
+                    .permissions
+                    .iter()
+                    .any(|p| p == perusahaan_core::payroll_slip_email::IZIN_SLIP_EMAIL_KIRIM)
+            {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "FORBIDDEN",
+                    "Izin kirim email slip gaji diperlukan.",
+                );
+            }
+            if let Err(r) = enforce_read_only(
+                &ctx,
+                &[perusahaan_core::payroll_slip_email::IZIN_SLIP_EMAIL_KIRIM],
+            ) {
+                return r;
+            }
+            let id_kirim = payload
+                .get("idKirim")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            match perusahaan_core::payroll_slip_email::cancel_queued(
+                &state.turso,
+                id_kirim,
+                &ctx.operator.username,
+            )
+            .await
+            {
+                Ok(v) => (StatusCode::OK, Json(json!({ "ok": true, "data": v }))).into_response(),
+                Err(e) => json_error(StatusCode::BAD_REQUEST, e.code, e.message),
+            }
+        }
+
+        "payroll-slip-email/drain" => {
+            if ctx.root_terdeteksi {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "ROOT_RESTRICTED",
+                    "Perangkat terdeteksi root: akses sensitif diblokir.",
+                );
+            }
+            if !ctx.operator.is_superadmin
+                && !ctx
+                    .operator
+                    .permissions
+                    .iter()
+                    .any(|p| p == perusahaan_core::payroll_slip_email::IZIN_SLIP_EMAIL_KIRIM)
+            {
+                return json_error(
+                    StatusCode::FORBIDDEN,
+                    "FORBIDDEN",
+                    "Izin kirim email slip gaji diperlukan.",
+                );
+            }
+            if let Err(r) = enforce_read_only(
+                &ctx,
+                &[perusahaan_core::payroll_slip_email::IZIN_SLIP_EMAIL_KIRIM],
+            ) {
+                return r;
+            }
+            let manual_trigger = payload
+                .get("manualTrigger")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            match perusahaan_core::payroll_slip_email::drain_queue(
+                &state.turso,
+                manual_trigger,
+                &ctx.operator.username,
+            )
+            .await
+            {
+                Ok(v) => (StatusCode::OK, Json(json!({ "ok": true, "data": v }))).into_response(),
+                Err(e) => json_error(StatusCode::INTERNAL_SERVER_ERROR, e.code, e.message),
+            }
+        }
+
         _ => json_error(
             StatusCode::NOT_FOUND,
             "CLOUD_ACTION_NOT_FOUND",

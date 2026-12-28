@@ -41,6 +41,8 @@ pub struct PayInput<'a> {
     pub regular_minutes: i64,
     pub overtime_minutes: i64,
     pub holiday_minutes: i64,
+    /// Rapel gaji menunggu (v53): masuk tunjangan & bruto (PPh 21), di luar dasar BPJS.
+    pub rapel: i64,
     pub pajak: KonteksPajak<'a>,
 }
 
@@ -97,7 +99,7 @@ impl PayrollCalculator {
             overtime,
             workday_overtime,
             holiday_salary,
-            allowance,
+            allowance_komponen,
             deduction,
             dasar_tunjangan,
             components,
@@ -159,6 +161,8 @@ impl PayrollCalculator {
                 components,
             )
         };
+        let rapel = Decimal::from(input.rapel.max(0));
+        let allowance = allowance_komponen + rapel;
         let gross = basic + overtime + allowance;
         let gross_i64 = gross.to_i64().unwrap_or(0);
         let konteks = &input.pajak;
@@ -595,6 +599,7 @@ mod tests {
                     regular_minutes: hari * 480,
                     overtime_minutes: hari * 360,
                     holiday_minutes: 600,
+                    rapel: 0,
                     pajak: konteks(&pembanding),
                 },
                 &rules,
@@ -641,6 +646,7 @@ mod tests {
                 regular_minutes: 480,
                 overtime_minutes: 0,
                 holiday_minutes: 0,
+                rapel: 0,
                 pajak: konteks(&pembanding),
             },
             &rules,
@@ -731,6 +737,7 @@ mod tests {
                 regular_minutes: 0,
                 overtime_minutes: 0,
                 holiday_minutes: 480,
+                rapel: 0,
                 pajak: konteks(&pembanding),
             },
             &rules,
@@ -798,6 +805,7 @@ mod tests {
                 regular_minutes: 480,
                 overtime_minutes: 120,
                 holiday_minutes: 480,
+                rapel: 0,
                 pajak: konteks(&pembanding),
             },
             &rules_campur,

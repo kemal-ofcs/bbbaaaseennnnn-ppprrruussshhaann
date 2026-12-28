@@ -56,6 +56,7 @@ function parseDraft(value: unknown): KaryawanInput {
         ? draft.jabatan_status.trim()
         : undefined,
     no_hp: typeof draft.no_hp === "string" ? draft.no_hp.trim() : undefined,
+    email: typeof draft.email === "string" ? draft.email.trim() : undefined,
     lp: draft.lp === "P" ? "P" : "L",
     id_shift: Number(draft.id_shift),
     status_aktif: draft.status_aktif === "Nonaktif" ? "Nonaktif" : "Aktif",

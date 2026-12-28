@@ -289,6 +289,7 @@ pub fn initialize(path: &Path) -> Result<(), String> {
         divisi TEXT NOT NULL,
         jabatan_status TEXT,
         no_hp TEXT,
+        email TEXT,
         lp TEXT,
         id_shift INTEGER NOT NULL,
         status_aktif TEXT DEFAULT 'Aktif',
@@ -684,6 +685,28 @@ pub fn initialize(path: &Path) -> Result<(), String> {
         notes TEXT,
         created_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS payroll_rapel (
+        id_rapel TEXT PRIMARY KEY,
+        id_karyawan TEXT NOT NULL,
+        nama_karyawan TEXT NOT NULL,
+        id_item_asal TEXT NOT NULL,
+        id_run_asal TEXT NOT NULL,
+        period_start TEXT NOT NULL,
+        period_end TEXT NOT NULL,
+        rate_lama INTEGER NOT NULL CHECK (rate_lama >= 0),
+        rate_baru INTEGER NOT NULL CHECK (rate_baru >= 0),
+        selisih_pokok INTEGER NOT NULL,
+        selisih_lembur INTEGER NOT NULL,
+        selisih_komponen INTEGER NOT NULL,
+        jumlah INTEGER NOT NULL CHECK (jumlah > 0),
+        dibuat_oleh TEXT NOT NULL,
+        dibatalkan_oleh TEXT,
+        dibatalkan_pada TEXT,
+        alasan_batal TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_payroll_rapel_karyawan ON payroll_rapel(id_karyawan);
+      CREATE INDEX IF NOT EXISTS idx_payroll_rapel_item ON payroll_rapel(id_item_asal);
       CREATE INDEX IF NOT EXISTS idx_local_payroll_items_run ON payroll_items(payroll_run_id);
       CREATE INDEX IF NOT EXISTS idx_local_payroll_items_karyawan ON payroll_items(id_karyawan);
       CREATE INDEX IF NOT EXISTS idx_local_payroll_runs_status ON payroll_runs(status, period_start);
@@ -1605,6 +1628,7 @@ pub fn initialize(path: &Path) -> Result<(), String> {
         ("id_atasan", "ALTER TABLE master_data ADD COLUMN id_atasan TEXT;"),
         // Karyawan keluar (v40). Hanya terisi lewat tarikan snapshot.
         ("id_keluar", "ALTER TABLE master_data ADD COLUMN id_keluar TEXT;"),
+        ("email", "ALTER TABLE master_data ADD COLUMN email TEXT;"),
     ] {
         ensure_column(&connection, "master_data", column, alter_sql)?;
     }

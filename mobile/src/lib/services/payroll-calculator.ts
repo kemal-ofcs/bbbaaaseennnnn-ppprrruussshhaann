@@ -259,6 +259,8 @@ export interface PayInput {
   regularMinutes: number;
   overtimeMinutes: number;
   holidayMinutes: number;
+  /** Rapel gaji menunggu (v53): masuk tunjangan & bruto (PPh 21), di luar dasar BPJS. */
+  rapel?: number;
   pajak: KonteksPajak;
 }
 
@@ -355,11 +357,13 @@ export function calculateEmployeePay(
     );
   }
   const {
-    allowance,
+    allowance: allowanceKomponen,
     deduction,
     dasarBpjs,
     breakdown: components,
   } = hasilKomponen;
+  const rapel = Math.max(0, Math.round(input.rapel ?? 0));
+  const allowance = allowanceKomponen + rapel;
   const gross = basic + overtime + allowance;
   const konteks = input.pajak;
   const pembanding = konteks.pembanding;

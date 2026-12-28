@@ -2,8 +2,8 @@ import type { Client } from "@libsql/client";
 import { BRANDING } from "@/lib/constants/branding";
 import { runDatabaseMigrations } from "./db-migrations";
 
-export const CURRENT_SCHEMA_VERSION = 52;
-export const REQUIRED_TABLE_COUNT = 113;
+export const CURRENT_SCHEMA_VERSION = 55;
+export const REQUIRED_TABLE_COUNT = 117;
 
 export async function isDatabaseSchemaReady(client: Client) {
   try {
@@ -22,7 +22,8 @@ export async function isDatabaseSchemaReady(client: Client) {
             'import_offline', 'tbl_hari_libur',
             'company_profile', 'id_card_template',
             'salary_configs', 'overtime_tier_rules', 'payroll_components',
-            'tax_rules', 'bpjs_rules', 'payroll_runs', 'payroll_items', 'payroll_audit_logs',
+            'tax_rules', 'bpjs_rules', 'payroll_runs', 'payroll_items', 'payroll_audit_logs', 'payroll_rapel',
+            'app_lapor_setting', 'app_payroll_slip_setting', 'payroll_slip_email',
             'password_reset_request', 'app_mail_config', 'absensi_foto',
             'hari_libur_whitelist', 'personil_foto', 'personil_wajah',
             'inventory_barang', 'inventory_mutasi', 'inventory_unit', 'inventory_kolom', 'inventory_servis',
@@ -70,6 +71,7 @@ export async function initDatabaseSchema(client: Client) {
         divisi TEXT NOT NULL,
         jabatan_status TEXT,
         no_hp TEXT,
+        email TEXT,
         lp TEXT,
         id_shift INTEGER NOT NULL,
         status_aktif TEXT DEFAULT 'Aktif',

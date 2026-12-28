@@ -150,6 +150,11 @@ export const PROMOTION_PLAN: readonly PromotionTable[] = [
     uniqueColumns: [],
     dependsOn: ["payroll_runs"],
   },
+  {
+    table: "payroll_rapel",
+    uniqueColumns: [],
+    dependsOn: ["payroll_items", "payroll_runs", "master_data"],
+  },
 
   // Lapisan 6 — inventaris (v20). Kunci TEXT buatan klien, tanpa UNIQUE.
   { table: "inventory_barang", uniqueColumns: [], dependsOn: [] },
@@ -389,6 +394,15 @@ export const PROMOTION_PLAN: readonly PromotionTable[] = [
   { table: "app_bank", uniqueColumns: [], dependsOn: [] },
   { table: "app_bank_rekening", uniqueColumns: [], dependsOn: ["app_bank"] },
   { table: "app_bank_format", uniqueColumns: [], dependsOn: ["app_bank"] },
+  // v54 — Data pemotong pajak & BPJS, khusus cloud.
+  { table: "app_lapor_setting", uniqueColumns: [], dependsOn: [] },
+  // v55 — Pengaturan & antrean pengiriman email slip gaji, khusus cloud.
+  { table: "app_payroll_slip_setting", uniqueColumns: [], dependsOn: [] },
+  {
+    table: "payroll_slip_email",
+    uniqueColumns: [],
+    dependsOn: ["payroll_runs"],
+  },
   // Jejak sebelum promosi ikut pindah (T-21). `entity_key` operator/role tetap
   // menunjuk id lama bila id itu dipetakan ulang.
   {

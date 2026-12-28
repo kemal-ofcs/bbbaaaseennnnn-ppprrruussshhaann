@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-lapor-pajak-bpjs"
+description = "Enables the desktop_lapor_pajak_bpjs command without any pre-configured scope."
+commands.allow = ["desktop_lapor_pajak_bpjs"]
+
+[[permission]]
+identifier = "deny-desktop-lapor-pajak-bpjs"
+description = "Denies the desktop_lapor_pajak_bpjs command without any pre-configured scope."
+commands.deny = ["desktop_lapor_pajak_bpjs"]

@@ -31,6 +31,7 @@ const filesToCopy = [
   "components/ui/MemuatHalaman.tsx",
   // Pengirim notifikasi Telegram: berjalan di setiap sesi login, identik di kedua build.
   "components/AutoTelegramRunner.tsx",
+  "components/AutoSlipEmailRunner.tsx",
   // Saldo tutup buku berubah ke Telegram, sesi pemegang accounting.view.
   "components/AutoTutupBukuRunner.tsx",
   // Masa simpan foto laporan perjalanan 90 hari, berjalan di setiap sesi login.
@@ -92,6 +93,9 @@ const filesToCopy = [
   // `RunDetailClient` (milik masing-masing workspace) memasangnya.
   "components/payroll/BerkasTransfer.tsx",
   "components/payroll/KonstantaPajak.tsx",
+  // Navigasi & UI Rapel gaji (v53): dipakai bersama Web/Desktop & Mobile.
+  "components/payroll/PayrollNavTabs.tsx",
+  "components/payroll/RapelWorkspace.tsx",
   // Tab Cicilan di Keuangan (v31).
   "components/keuangan/CicilanWorkspace.tsx",
   "components/keuangan/TutupBukuPanel.tsx",

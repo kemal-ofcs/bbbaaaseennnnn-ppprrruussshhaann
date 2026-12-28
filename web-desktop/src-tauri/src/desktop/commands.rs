@@ -4999,6 +4999,288 @@ pub async fn desktop_payroll_transfer(state: State<'_, DesktopState>, draft: Val
     transfer::berkas_transfer(&turso, &operator.username, &draft).await
 }
 
+/// Daftar seluruh rapel gaji beserta status turunannya (v53).
+#[tauri::command]
+pub fn desktop_payroll_rapel_list(state: State<'_, DesktopState>) -> Result<Value, CommandError> {
+    require_permission(&state, "payroll.view")?;
+    super::rapel::list(&state)
+}
+
+/// Deteksi slip PAID bertipe HOURLY yang tarif per jamnya berubah berlaku mundur.
+#[tauri::command]
+pub fn desktop_payroll_rapel_detect(
+    state: State<'_, DesktopState>,
+    dari: String,
+    sampai: String,
+) -> Result<Value, CommandError> {
+    require_permission(&state, "payroll.rapel.manage")?;
+    super::rapel::detect(&state, &dari, &sampai)
+}
+
+/// Simpan rapel gaji yang disetujui ke SQLite lokal dan outbox atomik.
+#[tauri::command]
+pub fn desktop_payroll_rapel_save(
+    state: State<'_, DesktopState>,
+    items: Vec<super::rapel::PilihanRapel>,
+) -> Result<Value, CommandError> {
+    let operator = require_permission(&state, "payroll.rapel.manage")?;
+    super::rapel::save(&state, &operator.username, items)
+}
+
+/// Batalkan satu rapel gaji yang belum masuk proses gaji aktif.
+#[tauri::command]
+pub fn desktop_payroll_rapel_cancel(
+    state: State<'_, DesktopState>,
+    id_rapel: String,
+    alasan: String,
+) -> Result<Value, CommandError> {
+    let operator = require_permission(&state, "payroll.rapel.manage")?;
+    super::rapel::cancel(&state, &operator.username, &id_rapel, &alasan)
+}
+
+/// Baca data pemotong pajak & BPJS (v54, cloud-only).
+#[tauri::command]
+pub async fn desktop_lapor_pajak_setting(
+    state: State<'_, DesktopState>,
+) -> Result<Value, CommandError> {
+    let operator = require_permission(&state, super::lapor_pajak::IZIN_PEMOTONG)?;
+    wajib_superadmin(&operator)?;
+    if state.is_app_server_mode() {
+        let val = super::sync_client::call_with_refresh(&state, |c| async move {
+            c.cloud_action("lapor-pajak/setting", json!({})).await
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    serde_json::to_value(super::lapor_pajak::data_pemotong(&turso).await?)
+        .map_err(|_| CommandError::internal())
+}
+
+/// Simpan data pemotong pajak & BPJS (v54, cloud-only, khusus Superadmin).
+#[tauri::command]
+pub async fn desktop_lapor_pajak_setting_save(
+    state: State<'_, DesktopState>,
+    draft: Value,
+) -> Result<Value, CommandError> {
+    let operator = require_permission(&state, super::lapor_pajak::IZIN_PEMOTONG)?;
+    wajib_superadmin(&operator)?;
+    if state.is_app_server_mode() {
+        let draft_c = draft.clone();
+        let val = super::sync_client::call_with_refresh(&state, |c| {
+            let d = draft_c.clone();
+            async move { c.cloud_action("lapor-pajak/setting-save", d).await }
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    super::lapor_pajak::simpan_pemotong(&turso, &operator.username, &draft).await
+}
+
+/// Rekap PPh 21 bulanan dari slip PAID (v54, wajib izin ganda).
+#[tauri::command]
+pub async fn desktop_lapor_pajak_pph(
+    state: State<'_, DesktopState>,
+    draft: Value,
+) -> Result<Value, CommandError> {
+    for izin in super::lapor_pajak::IZIN_LAPOR {
+        require_permission(&state, izin)?;
+    }
+    if state.is_app_server_mode() {
+        let draft_c = draft.clone();
+        let val = super::sync_client::call_with_refresh(&state, |c| {
+            let d = draft_c.clone();
+            async move { c.cloud_action("lapor-pajak/pph", d).await }
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    super::lapor_pajak::laporan_pph(&turso, &draft).await
+}
+
+/// Rekap iuran BPJS bulanan dari slip PAID (v54, wajib izin ganda).
+#[tauri::command]
+pub async fn desktop_lapor_pajak_bpjs(
+    state: State<'_, DesktopState>,
+    draft: Value,
+) -> Result<Value, CommandError> {
+    for izin in super::lapor_pajak::IZIN_LAPOR {
+        require_permission(&state, izin)?;
+    }
+    if state.is_app_server_mode() {
+        let draft_c = draft.clone();
+        let val = super::sync_client::call_with_refresh(&state, |c| {
+            let d = draft_c.clone();
+            async move { c.cloud_action("lapor-pajak/bpjs", d).await }
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    super::lapor_pajak::laporan_bpjs(&turso, &draft).await
+}
+
+/// Rekap bukti potong A1 tahunan dari slip PAID (v54, wajib izin ganda).
+#[tauri::command]
+pub async fn desktop_lapor_pajak_a1(
+    state: State<'_, DesktopState>,
+    draft: Value,
+) -> Result<Value, CommandError> {
+    for izin in super::lapor_pajak::IZIN_LAPOR {
+        require_permission(&state, izin)?;
+    }
+    if state.is_app_server_mode() {
+        let draft_c = draft.clone();
+        let val = super::sync_client::call_with_refresh(&state, |c| {
+            let d = draft_c.clone();
+            async move { c.cloud_action("lapor-pajak/a1", d).await }
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    super::lapor_pajak::laporan_a1(&turso, &draft).await
+}
+
+/// Baca pengaturan otomatisasi dan teks email slip gaji (v55, cloud-only, khusus Superadmin).
+#[tauri::command]
+pub async fn desktop_payroll_slip_email_settings(
+    state: State<'_, DesktopState>,
+) -> Result<Value, CommandError> {
+    let operator = require_permission(&state, super::payroll_slip_email::IZIN_SLIP_EMAIL_PENGATURAN)?;
+    wajib_superadmin(&operator)?;
+    if state.is_app_server_mode() {
+        let val = super::sync_client::call_with_refresh(&state, |c| async move {
+            c.cloud_action("payroll-slip-email/settings", json!({})).await
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    super::payroll_slip_email::get_settings(&turso).await
+}
+
+/// Simpan pengaturan otomatisasi dan teks email slip gaji (v55, cloud-only, khusus Superadmin).
+#[tauri::command]
+pub async fn desktop_payroll_slip_email_settings_save(
+    state: State<'_, DesktopState>,
+    draft: Value,
+) -> Result<Value, CommandError> {
+    let operator = require_permission(&state, super::payroll_slip_email::IZIN_SLIP_EMAIL_PENGATURAN)?;
+    wajib_superadmin(&operator)?;
+    if state.is_app_server_mode() {
+        let draft_c = draft.clone();
+        let val = super::sync_client::call_with_refresh(&state, |c| {
+            let d = draft_c.clone();
+            async move { c.cloud_action("payroll-slip-email/settings-save", d).await }
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    super::payroll_slip_email::save_settings(&turso, &draft, &operator.username).await
+}
+
+/// Baca ringkasan dan riwayat pengiriman email slip gaji untuk satu batch payroll (v55, cloud-only).
+#[tauri::command]
+pub async fn desktop_payroll_slip_email_status(
+    state: State<'_, DesktopState>,
+    run_id: String,
+) -> Result<Value, CommandError> {
+    require_permission(&state, super::payroll_slip_email::IZIN_SLIP_EMAIL_LIHAT)?;
+    if state.is_app_server_mode() {
+        let payload = json!({ "runId": run_id });
+        let val = super::sync_client::call_with_refresh(&state, |c| {
+            let p = payload.clone();
+            async move { c.cloud_action("payroll-slip-email/status", p).await }
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    super::payroll_slip_email::get_run_status(&turso, &run_id).await
+}
+
+/// Antrekan pengiriman manual email slip gaji (per batch atau per karyawan, v55, cloud-only).
+#[tauri::command]
+pub async fn desktop_payroll_slip_email_enqueue(
+    state: State<'_, DesktopState>,
+    run_id: String,
+    payroll_item_id: Option<String>,
+    hanya_belum_terkirim: Option<bool>,
+) -> Result<Value, CommandError> {
+    let operator = require_permission(&state, super::payroll_slip_email::IZIN_SLIP_EMAIL_KIRIM)?;
+    if state.is_app_server_mode() {
+        let payload = json!({
+            "runId": run_id,
+            "payrollItemId": payroll_item_id,
+            "hanyaBelumTerkirim": hanya_belum_terkirim.unwrap_or(true),
+        });
+        let val = super::sync_client::call_with_refresh(&state, |c| {
+            let p = payload.clone();
+            async move { c.cloud_action("payroll-slip-email/enqueue", p).await }
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    super::payroll_slip_email::enqueue_manual(
+        &turso,
+        &run_id,
+        payroll_item_id.as_deref(),
+        hanya_belum_terkirim.unwrap_or(true),
+        &operator.username,
+    )
+    .await
+}
+
+/// Batalkan satu baris antrean email slip gaji berstatus Menunggu (v55, cloud-only).
+#[tauri::command]
+pub async fn desktop_payroll_slip_email_cancel(
+    state: State<'_, DesktopState>,
+    id_kirim: String,
+) -> Result<Value, CommandError> {
+    let operator = require_permission(&state, super::payroll_slip_email::IZIN_SLIP_EMAIL_KIRIM)?;
+    if state.is_app_server_mode() {
+        let payload = json!({ "idKirim": id_kirim });
+        let val = super::sync_client::call_with_refresh(&state, |c| {
+            let p = payload.clone();
+            async move { c.cloud_action("payroll-slip-email/cancel", p).await }
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    super::payroll_slip_email::cancel_queued(&turso, &id_kirim, &operator.username).await
+}
+
+/// Deteksi batch PAID baru dan kuras maks 20 antrean email slip gaji (v55, cloud-only).
+#[tauri::command]
+pub async fn desktop_payroll_slip_email_drain(
+    state: State<'_, DesktopState>,
+    manual_trigger: Option<bool>,
+) -> Result<Value, CommandError> {
+    let operator = require_permission(&state, super::payroll_slip_email::IZIN_SLIP_EMAIL_KIRIM)?;
+    if state.is_app_server_mode() {
+        let payload = json!({ "manualTrigger": manual_trigger.unwrap_or(false) });
+        let val = super::sync_client::call_with_refresh(&state, |c| {
+            let p = payload.clone();
+            async move { c.cloud_action("payroll-slip-email/drain", p).await }
+        })
+        .await?;
+        return Ok(val.get("data").cloned().unwrap_or(Value::Null));
+    }
+    let turso = state.get_turso_client()?;
+    super::payroll_slip_email::drain_queue(
+        &turso,
+        manual_trigger.unwrap_or(false),
+        &operator.username,
+    )
+    .await
+}
+
 async fn assert_password_saat_ini_3tier(
     turso: &turso::TursoClient,
     operator_id: i64,

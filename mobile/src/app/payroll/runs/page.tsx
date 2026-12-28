@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MobileAppShell } from "@/components/MobileAppShell";
+import { PayrollNavTabs } from "@/components/payroll/PayrollNavTabs";
 import { RunStatusBadge } from "@/components/payroll/RunStatusBadge";
 import { FeedbackBanner } from "@/components/ui/FeedbackBanner";
 import { Icon } from "@/components/ui/Icon";
@@ -219,6 +220,7 @@ export default function MobilePayrollRunsPage() {
   return (
     <MobileAppShell>
       <div className="flex flex-col gap-4 text-slate-100">
+        <PayrollNavTabs active="runs" modeMobile />
         <div className="flex items-center gap-3">
           <button
             type="button"
